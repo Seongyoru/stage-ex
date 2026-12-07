@@ -12,6 +12,10 @@ import { kArena } from '../venues.js';
 // Options that combine with any view:
 //   night=1  show=1  labels=0  roof=open  stand=stored  arena=standing  kit=0  curtains=tied  aerial=1
 //   hide=roof,seats   q=high|low   ui=0   dpr=1   debug=1 (dev)   mods=arena/bowl,… (dev)
+// Facilities (coin lockers, toilets, kiosks; ids in src/data/k-arena-facilities.js):
+//   fac=locker,toilet,kiosk                    categories whose markers are shown
+//   poi=<facility id>                          the selected place, e.g. poi=locker-1A, poi=wc-7w-L, poi=kiosk-5B;
+//                                              without view / cam the camera stands in front of it
 const AXIS_IN = { long: 'x', cross: 'z', plan: 'y', x: 'x', z: 'z', y: 'y' };
 const AXIS_OUT = { x: 'long', z: 'cross', y: 'plan' };
 
@@ -61,6 +65,8 @@ export function parseUrl(search = location.search) {
   if (q.has('curtains')) out.curtains = q.get('curtains') !== 'tied';
   if (q.has('aerial')) out.aerial = q.get('aerial') === '1';
   if (q.has('hide')) out.hide = q.get('hide').split(',').filter(Boolean);
+  if (q.has('fac')) out.fac = q.get('fac').split(',').filter(Boolean);
+  if (q.get('poi')) out.poi = q.get('poi');
   if (q.get('q') === 'low' || q.get('q') === 'high') out.quality = q.get('q');
   out.ui = q.get('ui') !== '0';
   out.debug = q.get('debug') === '1';
@@ -114,6 +120,11 @@ export function buildUrl(s, pose, keep = {}) {
     .filter(([, on]) => on === false)
     .map(([id]) => id);
   if (hidden.length) q.set('hide', hidden.join(','));
+  const shown = Object.entries(s.facShow || {})
+    .filter(([, on]) => on)
+    .map(([id]) => id);
+  if (shown.length) q.set('fac', shown.join(','));
+  if (s.fac) q.set('poi', s.fac);
   for (const [k, v] of Object.entries(keep)) if (v !== null && v !== undefined && v !== false) q.set(k, v === true ? '1' : v);
   const str = q.toString().replace(/%2C/g, ',').replace(/%2F/g, '/');
   return str ? `?${str}` : '';

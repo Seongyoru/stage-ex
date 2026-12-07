@@ -6,6 +6,7 @@
 // of research/exterior-site.md. Every lon/lat constant below is copied from those files.
 import { lonLatToWorld, NORTH_XZ } from '../../core/frame.js';
 import { COLUMNS, DECK_Y, GLASS_BOX, L3_WALL_RING, LEVEL_Y, ROOF_OUTLINE, Z } from '../../core/envelope.js';
+import { ARENA_STREET, flankDir, flankPoint } from '../../core/arenaStreet.js';
 import { frame, lineHit, toL, toW } from './kit.js';
 
 export const Y_DECK = DECK_Y.arenaDeck; // +7.27 Arena Deck = LEVEL 3
@@ -169,6 +170,8 @@ export const NGATE = {
 };
 NGATE.r = Y_PLAZA / NGATE.n;
 NGATE.zFoot = NGATE.zTop + (NGATE.n - 2) * NGATE.t + NGATE.landing;
+// door of the ground-floor toilets under the stair, in its house-left stringer wall (photo B8)
+NGATE.wcDoor = { x: NGATE.x0 - 0.42, z: NGATE.zTop + 2.4 };
 
 // House-left front: the Arena Deck edge follows the continuation of the house-left eave line.
 export const JOG_T = -11.1; // station of the jog beside the North lift tower
@@ -224,30 +227,30 @@ export const LIFT_S = { a0: 45.5, a1: 49.0, b0: -39.0, b1: -35.5 };
 export const LIFT_W = { a: 75.5, b: 16.5 };
 
 // --- deck outlines -------------------------------------------------------------------------------------
-const W_A = L3_WALL_RING[9]; // house-right end of the diagonal LEVEL 3 wall
 const W_B = L3_WALL_RING[8];
 const W_C = L3_WALL_RING[3];
-const W_D = L3_WALL_RING[2];
+// Arena Street (the deck-level walk along the flanks, arena/exterior) meets the Arena Deck on the
+// line of the entrance-facet wall: from the flank wall, 2.5 m behind the face of the upper volume,
+// out to the edge of the walk 2.0 m outside it. The walk's own floor ends on that line.
+const ST = ARENA_STREET.flank;
+/** Ends of the walk on the Arena Deck: [wall side, outer edge] for the south (house-right) and east flank. */
+export const STREET_END_S = [flankPoint(1, ST.wallEnd, -ST.recess), flankPoint(1, ST.wallEnd, ST.out)];
+export const STREET_END_E = [flankPoint(-1, ST.wallEnd, -ST.recess), flankPoint(-1, ST.wallEnd, ST.out)];
 // The pavement and indoor floor share a single edge at the main door line.
 const GB_Z = GLASS_BOX.doorZ;
 const GB = [L3_WALL_RING[7], [L3_WALL_RING[6][0], GB_Z], [L3_WALL_RING[5][0], GB_Z], L3_WALL_RING[4]];
 
-/** Where the Hilton east face line meets the line through the house-right shoulder heading west. */
-export const DECK_S1 = lineHit(SR, WEST, H_NE, SOUTH);
+/** Where the Hilton east face line meets the outer edge of Arena Street running on past the shoulder. */
+export const DECK_S1 = lineHit(STREET_END_S[1], flankDir(1).along, H_NE, SOUTH);
 const S1b = toL(HF, DECK_S1[0], DECK_S1[1])[1];
 export const RAMP_E = { a0: -2.8, a1: -0.2, bTop: -31.0, bFoot: 0, wallA: -3.0 }; // slope along the hotel's east face
-// End of the deck on the house-left flank (East Gate): perpendicular from the last prow point.
-const flankDirL = (() => {
-  const a = ROOF_OUTLINE[5];
-  const l = Math.hypot(SL[0] - a[0], SL[1] - a[1]);
-  return [(SL[0] - a[0]) / l, (SL[1] - a[1]) / l];
-})();
-const PROW_END = PROW[PROW.length - 1];
-export const DECK_FL = lineHit(PROW_END, [flankDirL[1], -flankDirL[0]], ROOF_OUTLINE[5], flankDirL);
+// End of the deck on the house-left flank (East Gate): perpendicular to the flank from the last prow
+// point (station 96.47) in to the outer edge of Arena Street, which passes inside it to the North Entrance.
+export const DECK_FL = flankPoint(-1, ST.eastDeckFrom, ST.out);
 
 export const ARENA_DECK_RING = [
-  W_A,
-  SR,
+  STREET_END_S[0],
+  STREET_END_S[1],
   DECK_S1,
   H(0, -HILTON.eastBlockDepth),
   H(0, RAMP_E.bTop),
@@ -263,7 +266,8 @@ export const ARENA_DECK_RING = [
   FACET_L.at(46.5, DECK_OFF_L),
   ...PROW.slice(1),
   DECK_FL,
-  W_D,
+  STREET_END_E[1],
+  STREET_END_E[0],
   W_C,
   GB[3],
   GB[2],

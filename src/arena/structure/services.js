@@ -2,7 +2,7 @@
 // foil-wrapped ducts, pipe runs, cable trays and the linear LED tubes (warm orange on
 // LEVEL 3 / 5, white on LEVEL 1 / 4, cool blue on LEVEL 7). Fact sheet §8 and §9.2.
 import { frameC, frameW, xJ, aJ } from './kit.js';
-import { R, Y, wallIn, A_IN, A_ZONE, GRID_X, GRID_A, ROW_A, ROW_B, ROW_C, ROW_D, GLASS_BOX, RC0, CIRC, standY } from './plan.js';
+import { R, Y, wallIn, A_IN, A_L3, L3_LINING, A_ZONE, GRID_X, GRID_A, ROW_A, ROW_B, ROW_C, ROW_D, GLASS_BOX, RC0, CIRC, standY } from './plan.js';
 import { column } from './fittings.js';
 import { signF } from './signs.js';
 
@@ -160,7 +160,7 @@ function ceilings(kit) {
       const r0 = R.l4Edge + 0.15;
       const r1 = R.shaft0;
       const a0 = aJ((r0 + r1) / 2) + 0.5;
-      const a1 = A_IN - 0.4;
+      const a1 = A_L3 - L3_LINING - 0.4; // the concourse ends at the wall of Arena Street
       for (const a of GRID_A) kit.box(W, a - 0.35, a + 0.35, r0, r1, c3 - 0.65, c3, 'bulkhead', 3);
       rectDuct(kit, W, 3, a0, a1, r0 + 1.3, c3 - 0.68, 1.0, 0.45);
       roundDuct(kit, W, 3, a0 + 1, a1, r1 - 1.0, c3 - 1.0, 0.24);

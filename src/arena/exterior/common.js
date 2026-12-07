@@ -6,6 +6,7 @@ import { mat, emissiveMat } from '../../core/materials.js';
 import { mesh as tagMesh } from '../../core/geom.js';
 import { Z, LEVEL_Y, ROOF_OUTLINE, roofY, COLUMNS, GLASS_BOX } from '../../core/envelope.js';
 import { SPEC } from '../../core/spec.js';
+import { ARENA_STREET } from '../../core/arenaStreet.js';
 
 // ---------------------------------------------------------------------------------------
 // vectors (plain arrays)
@@ -366,6 +367,8 @@ export function sweep(geo, facet, prof, { f0 = 0, f1 = 1, n = 1, smooth = false,
 // materials (colours: fact sheet section 9.1 / model-spec palette.exterior)
 /** Thin lines and night overlays lie a few centimetres proud of a surface: bias their depth. */
 const PO = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
+const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
+const STREET = ARENA_STREET;
 const MATS = {
   'facade.panelWhite': { color: '#E6E8EA', roughness: 0.55, metalness: 0.05, tile: 2.85 },
   'facade.panelJoint': { color: '#8B9094', roughness: 0.7, metalness: 0, tile: 1, ...PO },
@@ -412,6 +415,32 @@ const MATS = {
   'sign.letterReturn': { color: '#D8DADC', roughness: 0.4, metalness: 0.3, tile: 1 },
   'sign.frameSteel': { color: '#6F7479', roughness: 0.5, metalness: 0.6, tile: 1 },
   'sign.transomDark': { color: '#26282B', roughness: 0.6, metalness: 0.2, tile: 1 },
+  // Arena Street (exterior/arenaStreet.js; colours and sizes from core/arenaStreet.js). The paving
+  // and the room floors are biased toward the eye: an interior slab may lie in the same plane.
+  'street.paver': { color: '#B7B1A6', roughness: 0.85, metalness: 0, tile: 2.4, ...FLOOR_PO },
+  'street.paverBand': { color: '#84827E', roughness: 0.85, metalness: 0, tile: 2.4, ...FLOOR_PO },
+  'street.roomFloor': { color: '#8B8A86', roughness: 0.9, metalness: 0, tile: 3, ...FLOOR_PO },
+  'street.slabUnder': { color: '#54575B', roughness: 0.9, metalness: 0, tile: 3, ...FLOOR_PO },
+  'street.fascia': { color: '#E2E1DC', roughness: 0.65, metalness: 0, tile: 2.4 },
+  'street.wallPanel': { color: STREET.wall.panelColor, roughness: 0.5, metalness: 0.1, tile: 0.6 },
+  'street.plinth': { color: '#D3D1CB', roughness: 0.85, metalness: 0, tile: 1.8 },
+  'street.soffit': { color: '#ECECE9', roughness: 0.6, metalness: 0, tile: 2.5 },
+  'street.screenSteel': { color: STREET.screen.color, roughness: 0.5, metalness: 0.5, tile: 1 },
+  'street.screenGrid': { color: '#FFFFFF', roughness: 0.5, metalness: 0.5, transparent: true, depthWrite: false, side: THREE.DoubleSide, tile: 0.1 },
+  'street.charcoal': { color: '#2F3135', roughness: 0.8, metalness: 0.1, tile: 2 },
+  'street.doorGrey': { color: '#8D9195', roughness: 0.7, metalness: 0.1, tile: 1 },
+  'street.shutter': { color: '#A3A7AB', roughness: 0.5, metalness: 0.5, tile: 0.09 },
+  'street.louvre': { color: '#9EA2A6', roughness: 0.5, metalness: 0.4, tile: 0.045 },
+  'street.lockerS': { color: STREET.zones.S.color, roughness: 0.45, metalness: 0.25, tile: 1 },
+  'street.lockerSE': { color: STREET.zones.SE.color, roughness: 0.45, metalness: 0.25, tile: 1 },
+  'street.lockerE': { color: STREET.zones.E.color, roughness: 0.45, metalness: 0.25, tile: 1 },
+  'street.lockIvory': { color: '#ECE6D5', roughness: 0.6, metalness: 0, tile: 1 },
+  'street.led': { color: '#FFFFFF', emissive: '#FFF6E6', emissiveIntensity: 1, roughness: 0.6, metalness: 0, tile: 1 },
+  'street.signPanel': { color: '#17181A', roughness: 0.6, metalness: 0.2, tile: 1 },
+  'street.signs': { color: '#FFFFFF', roughness: 0.6, metalness: 0, tile: 1, ...PO },
+  'street.mural': { color: '#A8433A', roughness: 0.7, metalness: 0, tile: 1 },
+  'street.fitting': { color: '#D9D8D2', roughness: 0.5, metalness: 0.3, tile: 1, ...PO },
+  'street.fittingDark': { color: '#1B1C1E', roughness: 0.5, metalness: 0.4, tile: 1 },
 };
 /** Unlit materials: light sources that only exist at night (they sit in the night group). */
 const GLOW = {
@@ -425,6 +454,8 @@ const GLOW = {
   'glassbox.litInteriorRed': { color: '#FF5A2E', transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false },
   'glassbox.litEntranceWarm': { color: '#FFC79A', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false },
   'sign.letterLit': { color: '#FFFFFF', ...PO },
+  'street.downlightGlow': { color: '#FFF4DC', ...PO },
+  'street.poolGlow': { color: '#FFE9C4', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true, ...PO },
 };
 export const isGlow = (id) => id in GLOW;
 export function material(id) {
@@ -432,7 +463,7 @@ export function material(id) {
   if (!MATS[id]) throw new Error(`exterior: unknown material ${id}`);
   return mat(id, { ...MATS[id] });
 }
-const NO_SHADOW = new Set(['facade.concourseGlass', 'facade.doorGlass', 'glassbox.glass']);
+const NO_SHADOW = new Set(['facade.concourseGlass', 'facade.doorGlass', 'glassbox.glass', 'street.screenGrid']);
 
 /** Collects triangles per (material, level) and turns them into tagged meshes (one draw call each). */
 export class Collector {

@@ -93,7 +93,7 @@ export function createShow(parts, ctx) {
   const sheets = [];
   for (const [y, w, d, z] of [
     [4.5, 62, 30, -1],
-    [8.5, 58, 36, 2],
+    [8.5, 56, 36, 2], // 56 m wide: at 58 its stage-end corners reached into the first locker rooms of Arena Street
     [13, 50, 40, 5],
   ]) {
     const g = new THREE.PlaneGeometry(w, d);

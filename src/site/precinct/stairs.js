@@ -133,7 +133,7 @@ function northGate(bag, rails) {
   const zf = g.zTop + pp.depth;
   bag.add(M('precinct.concrete'), box((g.x0 + g.x1) / 2, 0.02, (g.zTop + zf) / 2, g.x1 - g.x0, 0.04, zf - g.zTop), 1);
   // door of the ground-floor toilets in the stringer wall (photo B8)
-  bag.add(M('precinct.darkMetal'), box(g.x0 - 0.42, 1.1, g.zTop + 2.4, 0.06, 2.2, 1.4), 1);
+  bag.add(M('precinct.darkMetal'), box(g.wcDoor.x, 1.1, g.wcDoor.z, 0.06, 2.2, 1.4), 1);
 
   // pale granite forecourt with a dark diagonal joint grid between the stair foot and the sidewalk
   const fx0 = g.x0 - 6;

@@ -8,6 +8,7 @@ import { NORTH_XZ } from '../core/frame.js';
 import { PARTS, uvToWorld } from '../core/seating.js';
 import { h, append, clear, icon, fmt } from './dom.js';
 import { factsContent, aboutContent, helpContent } from './info.js';
+import { facilityBlock, facilityCard, facilityInfo, nearestChips } from './facilityPanel.js';
 import { TIERS, TIER_INFO, rowsOf, seatNumbers, seatMetrics, nearestGate, seatKindKo, seatTitle, tierKo, isSpecial } from './seats.js';
 import { VIEWS, WALK_STARTS, FLIGHT_STARTS, LEVEL_INFO, SECTION_RANGE } from './views.js';
 
@@ -73,10 +74,12 @@ export class UI {
     r.scene = this.buildScene();
     r.layers = h('div', { class: 'layer-list' });
     r.status = h('div', { class: 'status' });
+    // facilities (coin lockers, toilets, kiosks): a block under the pane of every mode
+    r.fac = app.facilityData ? facilityBlock(app, (cat) => this.openDialog(`fac-${cat}`)) : null;
     r.panel = h(
       'aside',
       { class: 'panel', id: 'viewer-controls', 'aria-label': tr("조작 패널") },
-      h('div', { class: 'panel-scroll' }, Object.values(r.panes), r.scene,
+      h('div', { class: 'panel-scroll' }, Object.values(r.panes), r.fac?.el, r.scene,
         h('details', { class: 'group' }, h('summary', null, icon('levels', 16), tr("표시 레이어")), r.layers), r.status),
     );
     r.panel.inert = narrow;
@@ -91,8 +94,10 @@ export class UI {
     r.restore = h('button', { type: 'button', class: 'restore', title: tr("UI 표시 (U)"), onClick: () => app.set({ ui: true }) }, icon('eye'));
     r.credit = h('button', { type: 'button', class: 'credit', title: tr("출처 · 안내"), onClick: () => this.openDialog('about') });
     r.dialog = this.buildDialog();
+    // way in to the facilities while the panel is closed (the usual state on a phone)
+    r.facFab = h('button', { type: 'button', class: 'fac-fab', hidden: !r.fac, onClick: () => this.openFacilities() }, icon('pin', 17), h('span', null, tr("편의시설")));
 
-    this.root.append(r.topbar, r.panel, r.hud, r.credit, r.compass, r.joy, this.buildLiftControls(), r.toast, r.restore, r.dialog);
+    this.root.append(r.topbar, r.panel, r.hud, r.credit, r.compass, r.joy, r.facFab, this.buildLiftControls(), r.toast, r.restore, r.dialog);
     mountSchedule(this.root, r.panel.firstElementChild);
     this.setCredit(false);
     this.syncAll();
@@ -422,6 +427,9 @@ export class UI {
       about: [tr("출처 · 안내"), () => aboutContent(app.attribution, app.failedModules())],
       help: [tr("조작법 · 단축키"), () => helpContent()],
     };
+    // information panel of a facility category: 'fac-locker', 'fac-toilet', 'fac-kiosk'
+    const cat = name.startsWith('fac-') ? name.slice(4) : null;
+    if (cat && app.facilityData?.info[cat]) map[name] = [app.facilityData.info[cat].title, () => facilityInfo(app.facilityData, cat)];
     const [title, make] = map[name] || map.facts;
     r.dialogTitle.textContent = title;
     clear(r.dialogBody).append(make());
@@ -436,6 +444,12 @@ export class UI {
   closeDialog() {
     this.refs.dialog.hidden = true;
     this.dialogOpen = null;
+  }
+
+  /** Open the panel at the facilities block. */
+  openFacilities() {
+    this.togglePanel(true);
+    requestAnimationFrame(() => this.refs.fac?.el.scrollIntoView({ block: 'start' }));
   }
 
   togglePanel(open) {
@@ -497,7 +511,10 @@ export class UI {
     if (has('sectionAxis') || has('sectionPos') || has('sectionFlip') || has('mode')) this.syncSection();
     if (has('level') || has('mode')) for (const [lv, b] of r.levelButtons) b.classList.toggle('on', s.level === lv);
     if (has('levelGhost')) r.ghostSwitch.input.checked = !!s.levelGhost;
-    if (has('mode') || has('seat') || has('fly') || has('locked') || has('sectionAxis') || has('sectionPos') || has('level') || has('picked') || has('standing') || has('arenaSeats')) this.syncHud();
+    if (r.fac && (has('facShow') || has('fac') || has('seat') || has('mode'))) r.fac.sync();
+    // on a phone the sheet would cover the place that was just chosen
+    if (changed && changed.includes('fac') && s.fac && matchMedia('(max-width: 760px)').matches && !this.root.classList.contains('panel-closed')) this.togglePanel(false);
+    if (has('mode') || has('seat') || has('fly') || has('locked') || has('sectionAxis') || has('sectionPos') || has('level') || has('picked') || has('standing') || has('arenaSeats') || has('fac')) this.syncHud();
   }
 
   syncSeat() {
@@ -550,7 +567,12 @@ export class UI {
     const app = this.app;
     const hud = clear(this.refs.hud);
     hud.className = 'hud';
-    if (s.mode === 'seat' && s.seat) {
+    const place = s.fac && s.mode !== 'seat' && s.mode !== 'walk' ? app.facilities.get(s.fac) : null;
+    if (place) {
+      // the selected facility: what the operator publishes about it
+      hud.classList.add('hud-fac');
+      append(hud, facilityCard(app, place, (cat) => this.openDialog(`fac-${cat}`)));
+    } else if (s.mode === 'seat' && s.seat) {
       const seat = s.seat;
       const standing = seat.tier === 1 && !s.arenaSeats;
       const m = seatMetrics(seat, standing ? 1.6 : 1.15);
@@ -580,6 +602,9 @@ export class UI {
         ),
         seatNavigation(d=>app.stepRow(d),d=>app.stepSeat(d),()=>app.lookAtStage()),
       );
+      // nearest toilet, kiosk and locker bank of this seat, across the foot of the readout
+      const near = this.refs.fac ? nearestChips(app, seat) : null;
+      if (near) hud.append(near);
     } else if (s.mode === 'walk' && !s.fly && this.doorPrompt) {
       hud.classList.add('hud-door');
       hud.append(h('button', { type: 'button', onClick: () => app.interact() },

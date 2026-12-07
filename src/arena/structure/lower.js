@@ -2,8 +2,8 @@
 // foyer and wing concourses) and LEVEL 4 (mezzanine): walls, rooms, gates and graphics.
 // Stairs, escalators and lift cores are in circulation.js.
 import { frameC, frameW, xJ, aJ, RC0 } from './kit.js';
-import { R, Y, A_IN, A_ZONE, GATE_PLAN, CIRC, ROW_C, ROW_D } from './plan.js';
-import { gateDoor, gateBoard, room, wcEntrance, kioskShell, lockers, cubicles, vanity, hydrant } from './fittings.js';
+import { R, Y, wallIn, A_IN, A_L3, L3_LINING, L3_WALL_T, A_ZONE, STREET_ALCOVES, STREET_NICHE, STREET_NICHES, rAtZ, BS, GATE_PLAN, CIRC, ROW_C, ROW_D } from './plan.js';
+import { gateDoor, gateBoard, room, wcEntrance, kioskShell, lockers, cubicles, vanity, hydrant, facilityAnchor } from './fittings.js';
 import { sign, signF } from './signs.js';
 
 const yF1 = 0.02;
@@ -49,6 +49,7 @@ function level1(kit) {
     signF(kit, W, 1, 18.5, rBlock, 1.7, 0, 1, 0.5, 0.5, { kind: 'picto', icon: 'accessible' });
     wcEntrance(kit, W, 1, { p: 7.0, q: rBlock - 0.1, into: -1, y: yF1, icon: 'women', caption: '19' });
     wcEntrance(kit, W, 1, { p: 15.0, q: rBlock - 0.1, into: -1, y: yF1, icon: 'men', caption: '4' });
+    facilityAnchor(kit, W, s < 0 ? 'wc-1-L' : 'wc-1-R', 1, 11.0, rBlock, yF1, 0, 1, [3.6, -8]);
     kit.prism(W, [[aJ(rIn), rIn], [A_IN, rIn], [A_IN, rBlock], [a0, rBlock]], hBlock, hBlock + 0.12, 'bulkhead', 1);
     kit.wall(W, aNear + 2.35, rIn, aNear + 2.35, rBlock - 0.2, yF1, hBlock, 0.15, 'wcWall', 1);
     kit.wall(W, aFar - 1.75, rIn, aFar - 1.75, rBlock - 0.2, yF1, hBlock, 0.15, 'wcWall', 1);
@@ -72,6 +73,7 @@ function level1(kit) {
     if (s > 0) {
       lockers(kit, W, 1, { from: 28.7, to: 34.2, at: rBlock + 0.02, face: 1, y: yF1 });
       signF(kit, W, 1, 31.4, rBlock, 2.3, 0, 1, 0.9, 0.55, { kind: 'picto', icon: 'locker', caption: '1G' });
+      facilityAnchor(kit, W, 'locker-1G', 1, 31.45, rBlock + 0.02, yF1, 0, 1, [4.6, -2.5]);
     }
 
     // outer band under the LEVEL 2 slab: locker alcoves, kiosk, stores
@@ -128,6 +130,7 @@ function lockerAlcove(kit, f, level, p0, p1, q0, depth, y, yCeil, name) {
   lockers(kit, f, level, { axis: 'q', from: q0 + 0.1, to: q1 - 0.05, at: p0, face: 1, y });
   lockers(kit, f, level, { axis: 'q', from: q0 + 0.1, to: q1 - 0.05, at: p1, face: -1, y });
   signF(kit, f, level, (p0 + p1) / 2, q1, Math.min(y + 2.45, yCeil - 0.35), 0, -1, 0.9, 0.55, { kind: 'picto', icon: 'locker', caption: name });
+  facilityAnchor(kit, f, `locker-${name}`, level, (p0 + p1) / 2, q0, y, 0, -1, [4.6, 0]);
 }
 
 // --- LEVEL 3 --------------------------------------------------------------------------------------
@@ -218,7 +221,10 @@ function level3(kit) {
       { at: 22.5 - aw0, w: 1.5, h: 2.2 },
       { at: 26.3 - aw0, w: 1.0, h: 2.1 },
     ];
-    kit.wall(W, aw0, rIn, A_IN, rIn, y3, c3low, 0.3, 'mortarL3', 3, opsW);
+    // (the far end of the storey is the wall of Arena Street, A_L3: see streetWalls below)
+    kit.wall(W, aw0, rIn, A_L3, rIn, y3, c3low, 0.3, 'mortarL3', 3, opsW);
+    // beyond the end of the mezzanine (lateral 31.2) there is no slab edge between this wall and the one above it
+    kit.wall(W, 31.2, rIn, A_L3, rIn, c3low, y4, 0.3, 'mortarL3', 3);
     kit.box(W, 25.8, 26.8, rIn - 0.03, rIn + 0.03, y3, y3 + 2.1, 'door', 3);
     signF(kit, W, 3, 25.3, rIn + 0.15, y3 + 1.65, 0, 1, 0.5, 0.5, { kind: 'picto', icon: 'accessible' });
     kioskShell(kit, W, 3, { id: s < 0 ? '3A' : '3B', p: -7.5, q: rIn - 0.15, into: -1, y: y3, h: 2.1, top: c3low });
@@ -227,6 +233,7 @@ function level3(kit) {
     wcEntrance(kit, W, 3, { p: 15.0, q: rIn, into: -1, y: y3, t: 0.3, icon: 'women', caption: '18' });
     for (const a of [-1.6, 30.0]) hydrant(kit, W, 3, a, rIn + 0.15, 0, 1, y3);
     wcEntrance(kit, W, 3, { p: 22.5, q: rIn, into: -1, y: y3, t: 0.3, icon: 'men', caption: '6' });
+    facilityAnchor(kit, W, s < 0 ? 'wc-3-L' : 'wc-3-R', 3, 18.75, rIn + 0.15, y3, 0, 1, [3.8, -8]);
     kit.wall(W, 28.0, rFace, 28.0, rIn - 0.15, y3, c3low, 0.15, 'wcWall', 3);
     kit.wall(W, 19.3, rFace, 19.3, rIn - 0.15, y3, c3low, 0.12, 'wcWall', 3); // women | men
     kit.box(W, lobby[1] + 0.3, 27.9, rFace, rFace + 0.03, y3, c3low, 'wcWall', 3);
@@ -237,7 +244,7 @@ function level3(kit) {
     vanity(kit, W, 3, { axis: 'q', from: rFace + 1.8, to: rIn - 3.4, at: 27.9, face: -1, y: y3 });
     kit.wall(W, lobby[1] + 0.2, rFace, lobby[1] + 0.2, rIn - 0.15, y3, c3low, 0.15, 'wcWall', 3);
     // services lid between the mezzanine wall and the LEVEL 5 slab (under the top rows of the Middle Stand wing)
-    kit.prism(W, [[aJ(rIn + 0.15), rIn + 0.15], [A_IN, rIn + 0.15], [A_IN, R.l5BackW + 0.06], [aJ(R.l5BackW + 0.06), R.l5BackW + 0.06]], c4, c3, 'soffit', 3);
+    kit.prism(W, [[aJ(rIn + 0.15), rIn + 0.15], [A_L3, rIn + 0.15], [A_L3, R.l5BackW + 0.06], [aJ(R.l5BackW + 0.06), R.l5BackW + 0.06]], c4, c3, 'soffit', 3);
 
     // --- wing: outer band along the facade (stair cores and lifts by circulation.js) ---------------
     const rO = rs0 + 0.1;
@@ -269,8 +276,11 @@ function level3(kit) {
     // nursing room (house left = north end) / first-aid room (house right, beside the South Entrance: estimate)
     room(kit, W, 3, 24.0, 31.0, rs0, rw, y3, 2.8, 'mortarL3', { doors: [{ side: 'q0', at: 25.3 }], skip: ['q1'] });
     signF(kit, W, 3, 26.6, rs0, y3 + 1.65, 0, -1, 0.62, 0.86, s < 0 ? { kind: 'picto', icon: 'nursing', caption: 'NURSING\nROOM' } : { kind: 'picto', icon: 'firstaid', caption: 'FIRST\nAID' });
-    kit.wall(W, 31.0, rO, A_IN, rO, y3, c3, 0.2, 'mortarL3', 3);
+    if (s < 0) facilityAnchor(kit, W, 'nursing-3', 3, 25.9, rs0, y3, 0, -1, [4.6, -1.5]);
+    kit.wall(W, 31.0, rO, A_L3, rO, y3, c3, 0.2, 'mortarL3', 3);
     kit.box(W, 24.0, 31.0, rs0, rw, y3 + 2.9, c3, 'mortarL3', 3);
+
+    streetWalls(kit, W, s, rIn, rO);
   }
 
   // red mural wall at the head of the grand stair = the hall rear wall, mezzanine storey.
@@ -281,6 +291,49 @@ function level3(kit) {
   sign(kit, 4, [0, y4 + 1.08, rFace + 0.03 - RC0], [0, 1], 7.6, 1.9, { kind: 'mural' }, 0.006);
   // dark nosing lines of the grand stair
   for (let i = 1; i < g.n; i++) kit.box(C, -g.inner[1], g.inner[1], g.rFoot - (i - 1) * g.going - 0.045, g.rFoot - (i - 1) * g.going - 0.005, y3 + i * g.rise, y3 + i * g.rise + 0.004, 'redNosing', 3);
+}
+
+/**
+ * LEVEL 3 along Arena Street (core/arenaStreet.js). The flank wall of this storey stands 2.5 m
+ * behind the flank wall above and below it, so the wing concourse, the rooms beside it and the
+ * flank service zone end at A_L3. The wall itself belongs to arena/exterior; here every room gets
+ * a wall face of its own on that line, in the finish of its other walls and up to its ceiling
+ * (the space above the soffit of the walk, between +10.3 and the LEVEL 5 slab, stays a closed
+ * void). The locker rooms that arena/exterior builds behind the open doors are left free and
+ * walled off from what remains of the service zone; behind a recessed doorway of the walk
+ * (plan.js STREET_NICHES) the wall face steps back.
+ */
+function streetWalls(kit, W, s, rIn, rO) {
+  const a0 = A_L3 - L3_LINING;
+  const top = Y[5] - 0.3; // underside of the LEVEL 5 slab of the flank zone
+  const line = (r0, r1, yTop, matId) => {
+    if (r1 - r0 > 0.02) kit.box(W, a0, A_L3, r0, r1, y3, yTop, matId, 3);
+  };
+  // public wing concourse, between the faces of its two long walls
+  line(rIn + 0.15, rO - 0.1, c3, 'mortarL3');
+  // closed end bay beyond the outer band wall, up to the entrance wall
+  line(rO + 0.1, wallIn(0), c3, 'mortarL3');
+  // back of house: the flank service zone from the backstage block to the room beyond the toilets
+  const breaks = [...STREET_ALCOVES[s].map((q) => [...q, 'room']), ...STREET_NICHES[s].map((q) => [...q, 'niche'])].sort((p, q) => p[0] - q[0]);
+  let r = rAtZ(BS.z1, A_L3);
+  for (const [q0, q1, kind] of breaks) {
+    if (kind === 'room') {
+      line(r, q0 - 0.3, top, 'boh');
+      // cross walls either side of a locker room, over the whole depth of the zone
+      kit.box(W, A_ZONE, A_L3, q0 - 0.3, q0 - 0.02, y3, top, 'boh', 3);
+      kit.box(W, A_ZONE, A_L3, q1 + 0.02, q1 + 0.3, y3, top, 'boh', 3);
+      r = q1 + 0.3;
+    } else {
+      // recessed doorway of the walk: the lining steps back round the box arena/exterior sets into the wall
+      const aBack = A_L3 + L3_WALL_T - STREET_NICHE.depth;
+      line(r, q0 - L3_LINING, top, 'boh');
+      kit.box(W, aBack - L3_LINING, A_L3, q0 - L3_LINING, q0, y3, top, 'boh', 3);
+      kit.box(W, aBack - L3_LINING, aBack, q0, q1, y3, top, 'boh', 3);
+      kit.box(W, aBack - L3_LINING, A_L3, q1, q1 + L3_LINING, y3, top, 'boh', 3);
+      r = q1 + L3_LINING;
+    }
+  }
+  line(r, rIn - 0.15, top, 'boh');
 }
 
 /**
@@ -318,10 +371,11 @@ function level4(kit) {
 
     // services lid (flat ceiling) of the mezzanine: centre strip behind the hall wall, and the arms
     kit.prism(C, [[0, rFace], [xJ(rFace), rFace], [xJ(R.l5BackC), R.l5BackC], [0, R.l5BackC]], c4, c3, 'soffit', 4);
-    kit.prism(W, [[aJ(rFace), rFace], [A_IN, rFace], [A_IN, rEdge + 0.15], [aJ(rEdge + 0.15), rEdge + 0.15]], c4, c3, 'soffit', 4);
+    // (beyond the end of the arm they belong to the LEVEL 3 storey and end with it at the wall of Arena Street)
+    kit.prism(W, [[aJ(rFace), rFace], [A_L3, rFace], [A_L3, rEdge + 0.15], [aJ(rEdge + 0.15), rEdge + 0.15]], c4, c3, 'soffit', 4);
 
     // arm: outer wall toward the LEVEL 3 concourse, end wall, rooms along the outer side
-    kit.wall(W, aJ(rEdge), rEdge, A_IN, rEdge, y4, c4, 0.3, 'mortar', 4);
+    kit.wall(W, aJ(rEdge), rEdge, A_L3, rEdge, y4, c4, 0.3, 'mortar', 4);
     kit.wall(W, aEnd + 0.08, rFace, aEnd + 0.08, rEdge, y4, c4, 0.16, 'mortar', 4);
     const aSm = [aJ(rRoom) + 0.6, -2.0];
     room(kit, W, 4, aSm[0], aSm[1], rRoom, rEdge - 0.15, y4, c4 - y4, 'mortar', { doors: [{ side: 'q0', at: (aSm[0] + aSm[1]) / 2 }], lid: false, skip: ['q1'] });
@@ -333,6 +387,7 @@ function level4(kit) {
     ]);
     wcEntrance(kit, W, 4, { p: 4.0, q: rRoom + 0.1, into: 1, y: y4, h: 1.9, icon: 'women', caption: '25' });
     wcEntrance(kit, W, 4, { p: 16.0, q: rRoom + 0.1, into: 1, y: y4, h: 1.9, icon: 'men', caption: '4' });
+    facilityAnchor(kit, W, s < 0 ? 'wc-4-L' : 'wc-4-R', 4, 10.0, rRoom, y4, 0, -1, [2.7, -9]);
     kit.wall(W, wc[1] + 0.1, rRoom, wc[1] + 0.1, rEdge - 0.15, y4, c4, 0.2, 'mortar', 4);
     kit.wall(W, 12.2, rRoom + 0.2, 12.2, rEdge - 0.15, y4, c4, 0.12, 'wcWall', 4); // women | men
     kit.box(W, wc[0] + 0.1, wc[1], rEdge - 0.19, rEdge - 0.15, y4, c4, 'wcWall', 4);
@@ -348,6 +403,7 @@ function level4(kit) {
     lockers(kit, W, 4, { axis: 'q', from: rRoom + 0.2, to: rEdge - 0.7, at: la[1], face: -1, y: y4 });
     for (const fc of [-1, 1]) lockers(kit, W, 4, { axis: 'q', from: rRoom + 1.0, to: rEdge - 1.6, at: (la[0] + la[1]) / 2, face: fc, y: y4 });
     signF(kit, W, 4, (la[0] + la[1]) / 2, rFace, y4 + 1.5, 0, 1, 0.9, 0.55, { kind: 'picto', icon: 'locker', caption: s < 0 ? '4A' : '4B' });
+    facilityAnchor(kit, W, s < 0 ? 'locker-4A' : 'locker-4B', 4, (la[0] + la[1]) / 2, rRoom, y4, 0, -1, [3.0, -6]);
     signF(kit, W, 4, 0.5, rFace, y4 + 1.25, 0, 1, 0.85, 1.75, { kind: 'level', level: 4, lines: [] });
 
     // balustrades of the mezzanine toward the foyer voids

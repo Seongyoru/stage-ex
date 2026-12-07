@@ -1,6 +1,8 @@
 // Flank walls, the rounded stage-end corners, the stage-end wall with its notch, the dark
-// base (plinth + louvre band), the recessed opening with two service galleries, truck doors,
-// and the ribbed wedge / pointed fin where the flank closes the end of the rear facet section.
+// ground storeys (plinth, truck doors), the recessed opening with two service galleries, and the
+// ribbed wedge / pointed fin where the flank closes the end of the rear facet section.
+// The LEVEL 3 storey between the plinth and the white volume (y 7.27-10.3) is Arena Street:
+// see arenaStreet.js for its wall, soffit, floor and outer edge.
 import {
   T_FLANK,
   DFX,
@@ -40,13 +42,12 @@ import {
   norm,
   lerp,
 } from './common.js';
+import { ARENA_STREET } from '../../core/arenaStreet.js';
 
 const FLOOR_JOINTS = [Y5, Y6, Y7, Y8]; // horizontal panel joints sit on the floor levels
 const S_DIAG = 48.7; // the panel / ribbed-siding diagonal leaves the base this far from the tip
 const PLINTH_IN = 0.3; // recess of the ground storeys behind the panel face
-const BAND_IN = 0.42; // recess of the louvre band
 const JOINT_W = 0.035;
-const BASE_BAND = [5.95, PLINTH_TOP - 0.07]; // white band under the louvres
 const WEDGE_TOP = 29.2;
 
 // rounded corner between the stage end and a flank
@@ -55,6 +56,8 @@ export const TC = CORNER_R / Math.tan(PHI / 2); // tangent length 1.61 m
 const ARC0 = -Math.PI / 2;
 const ARC1 = Math.atan2(-DFX, DFZ); // direction of the flank outward normal (−33.6°)
 const ARC_N = 6;
+/** The corner arc of the upper volume (house-right half): angles about (SC.x - TC, SC.z + r). */
+export const CORNER_ARC = { r: CORNER_R, a0: ARC0, a1: ARC1, n: ARC_N };
 
 // recessed opening with the two service galleries (see report: 4 panels wide, 9 panels from the corner)
 const OPEN_T0 = TC + 9 * PANEL_W;
@@ -192,7 +195,7 @@ function flank(col, sg, detail) {
       }
   }
 
-  // --- base: ground storeys (blue-grey) with truck doors, louvre band under the panel volume ----------
+  // --- base: ground storeys (blue-grey) with truck doors (their top is under the Arena Street slab) ---
   const t1 = T - S_WALL; // the enclosed building ends at the LEVEL 3 wall corner
   const FP = flankFrame(sg, PLINTH_IN);
   const plinth = col.geo('facade.plinth', { level: 1, part: 'plinth' });
@@ -201,7 +204,6 @@ function flank(col, sg, detail) {
     [46.0, 54.3, 4.5],
   ];
   slab(plinth, FP, rect(TC, 0, t1, PLINTH_TOP - 0.07), { holes: doors.map(([a, b, h]) => rect(a, 0.02, b, h)), t: WALL_T });
-  obox(col.geo('facade.baseBand', { level: 1, part: 'base band' }), FP, TC, t1, BASE_BAND[0], BASE_BAND[1], 0, 0.1, 'b');
   const shutter = col.geo('facade.shutter', { level: 1, part: 'truck doors' });
   const frameG = col.geo('facade.doorFrame', { level: 1, part: 'door frames' });
   for (const [a, b, h] of doors) {
@@ -211,19 +213,6 @@ function flank(col, sg, detail) {
     obox(frameG, FP, a, b, h, h + 0.12, -0.3, 0.03);
   }
   for (const u of [20.5, 33.0, 62.0, 75.5, 90.0]) obox(frameG, FP, u, u + 1.0, 0.05, 2.2, 0, 0.03, 'b');
-
-  const FB = flankFrame(sg, BAND_IN);
-  const backing = col.geo('facade.louvreBacking', { level: 3, part: 'louvre band' });
-  slab(backing, FB, rect(TC, PLINTH_TOP, t1, BAND_TOP), { t: 0.3, edge: false });
-  const kerb = col.geo('facade.kerbConcrete', { level: 3, part: 'base ledge' });
-  obox(kerb, F, TC, t1, PLINTH_TOP - 0.07, PLINTH_TOP + 0.05, -BAND_IN - 0.02, -PLINTH_IN + 0.06);
-  const pier = col.geo('facade.plinth', { level: 3, part: 'band piers' });
-  for (let t = TC + 3 * PANEL_W; t < t1 - 1; t += 3 * PANEL_W) obox(pier, F, t - 0.35, t + 0.35, PLINTH_TOP + 0.05, BAND_TOP, -BAND_IN, -0.08, 'b');
-  obox(pier, F, t1 - 0.5, t1, PLINTH_TOP + 0.05, BAND_TOP, -BAND_IN, -0.08, 'b');
-  if (detail) {
-    const blade = col.geo('facade.louvre', { level: 3, part: 'louvres' });
-    for (let y = PLINTH_TOP + 0.3; y < BAND_TOP - 0.1; y += 0.25) obox(blade, F, TC, t1 - 0.5, y, y + 0.045, -BAND_IN + 0.02, -0.14, 'blr');
-  }
 }
 
 function corner(col, sg, detail) {
@@ -233,9 +222,6 @@ function corner(col, sg, detail) {
   const white = col.geo('facade.panelWhite', { part: 'flank panels' });
   const joint = col.geo('facade.panelJoint', { part: 'panel joints' });
   const plinth = col.geo('facade.plinth', { level: 1, part: 'plinth' });
-  const backing = col.geo('facade.louvreBacking', { level: 3, part: 'louvre band' });
-  const blade = col.geo('facade.louvre', { level: 3, part: 'louvres' });
-  const kerb = col.geo('facade.kerbConcrete', { level: 3, part: 'base ledge' });
   const cap = col.geo('roof.parapetCap', { part: 'parapet cap' });
   const pt = (ang, r) => [cx + sg * Math.cos(ang) * r, 0, cz + Math.sin(ang) * r];
   for (let i = 0; i < ARC_N; i++) {
@@ -250,18 +236,12 @@ function corner(col, sg, detail) {
       return { F: frame(p, U, N), l: Math.hypot(q[0] - p[0], q[2] - p[2]) };
     };
     const w = seg(CORNER_R);
-    obox(white, w.F, 0, w.l, BAND_TOP, top, -WALL_T, 0, 'lr');
+    // (no underside: the soffit of Arena Street closes the corner from below)
+    obox(white, w.F, 0, w.l, BAND_TOP, top, -WALL_T, 0, 'lru');
     obox(cap, w.F, -0.02, w.l + 0.02, top, top + 0.06, -WALL_T - 0.06, 0.06, 'u');
     const p = seg(CORNER_R - PLINTH_IN);
     obox(plinth, p.F, 0, p.l, 0, PLINTH_TOP - 0.07, -WALL_T, 0, 'lrtu');
-    obox(col.geo('facade.baseBand', { level: 1, part: 'base band' }), p.F, 0, p.l, BASE_BAND[0], BASE_BAND[1], 0, 0.1, 'blr');
-    const b = seg(CORNER_R - BAND_IN);
-    obox(backing, b.F, 0, b.l, PLINTH_TOP, BAND_TOP, -0.3, 0, 'lrtu');
-    obox(kerb, b.F, 0, b.l, PLINTH_TOP - 0.07, PLINTH_TOP + 0.05, -0.02, BAND_IN - PLINTH_IN + 0.06, 'lru');
-    if (detail) {
-      for (let y = PLINTH_TOP + 0.3; y < BAND_TOP - 0.1; y += 0.25) obox(blade, b.F, 0, b.l, y, y + 0.045, 0.02, BAND_IN - 0.14, 'blr');
-      for (const y of FLOOR_JOINTS) strip(joint, w.F, [0, y], [w.l, y], JOINT_W);
-    }
+    if (detail) for (const y of FLOOR_JOINTS) strip(joint, w.F, [0, y], [w.l, y], JOINT_W);
   }
 }
 
@@ -298,12 +278,14 @@ function stageEnd(col, detail) {
         strip(joint, F, [sg * xc, y], [sg * (xe + 0.03), y], JOINT_W);
       }
     }
-    // leaning side wall of the notch (dark cladding), 0.4 m thick toward the block
+    // leaning side wall of the notch (dark cladding), 0.4 m thick toward the block. It starts
+    // behind the white stage-end wall: the first 0.4 m of the reveal is the edge of that wall
+    // (a dark face in the same plane, and a dark edge in the plane of the white panels, flickered)
     const h = yt - BAND_TOP;
     const V = norm([-sg * NOTCH_LEAN, h, 0]);
     const N = norm([-sg * h, -NOTCH_LEAN, 0]);
     const FN = frame([xb, BAND_TOP, zf], [0, 0, 1], N, V);
-    slab(dark, FN, rect(0, 0, NOTCH_DEPTH, Math.hypot(h, NOTCH_LEAN)), { t: WALL_T });
+    slab(dark, FN, rect(WALL_T, 0, NOTCH_DEPTH, Math.hypot(h, NOTCH_LEAN)), { t: WALL_T });
   }
   // back wall and floor of the notch
   const ytn = top(0);
@@ -319,35 +301,31 @@ function stageEnd(col, detail) {
     ],
     { t: WALL_T, edge: false },
   );
+  // Floor of the notch at the level of the soffit of Arena Street. Behind the LEVEL 3 wall of the
+  // walk it is a slab; over the walk (the overhang in front of that wall) it is only the top
+  // face, and arenaStreet.js lays the white soffit under it, so nothing hangs below y 10.3.
   const band = col.geo('roof.perimeterBand', { part: 'notch floor' });
-  obox(band, F, -(NOTCH_HALF + NOTCH_LEAN), NOTCH_HALF + NOTCH_LEAN, BAND_TOP - 0.3, BAND_TOP, -NOTCH_DEPTH, 0);
+  const nw = NOTCH_HALF + NOTCH_LEAN;
+  const dWall = -(ARENA_STREET.stage.recess + ARENA_STREET.wallT); // back of that wall
+  obox(band, F, -nw, nw, BAND_TOP - 0.3, BAND_TOP, -NOTCH_DEPTH, dWall, 'ft');
+  band.quad(fpt(F, -nw, BAND_TOP, -NOTCH_DEPTH), fpt(F, nw, BAND_TOP, -NOTCH_DEPTH), fpt(F, nw, BAND_TOP, 0), fpt(F, -nw, BAND_TOP, 0), [0, 1, 0]);
   if (detail)
     for (const y of FLOOR_JOINTS) {
       const xe = NOTCH_HALF + (NOTCH_LEAN * (ytn - y)) / (ytn - BAND_TOP);
       strip(col.geo('facade.panelJoint', { part: 'panel joints' }), FBk, [-xe, y], [xe, y], JOINT_W);
     }
 
-  // base: ground storeys with the stage-rear truck door, louvre band
+  // base: ground storeys with the stage-rear truck door
   const FP = stageFrame(PLINTH_IN);
   const plinth = col.geo('facade.plinth', { level: 1, part: 'plinth' });
   const door = [-15.2, -9.2, 4.5];
   slab(plinth, FP, rect(-xc, 0, xc, PLINTH_TOP - 0.07), { holes: [rect(door[0], 0.02, door[1], door[2])], t: WALL_T });
   slab(col.geo('facade.shutter', { level: 1, part: 'truck doors' }), FP, rect(door[0], 0.02, door[1], door[2]), { t: 0.05, off: -0.28, edge: false });
-  obox(col.geo('facade.baseBand', { level: 1, part: 'base band' }), FP, -xc, xc, BASE_BAND[0], BASE_BAND[1], 0, 0.1, 'b');
   const frameG = col.geo('facade.doorFrame', { level: 1, part: 'door frames' });
   obox(frameG, FP, door[0] - 0.12, door[0], 0, door[2] + 0.12, -0.3, 0.03);
   obox(frameG, FP, door[1], door[1] + 0.12, 0, door[2] + 0.12, -0.3, 0.03);
   obox(frameG, FP, door[0], door[1], door[2], door[2] + 0.12, -0.3, 0.03);
   for (const u of [3.0, 11.5]) obox(frameG, FP, u, u + 1.0, 0.05, 2.2, 0, 0.03, 'b');
-  const FB = stageFrame(BAND_IN);
-  slab(col.geo('facade.louvreBacking', { level: 3, part: 'louvre band' }), FB, rect(-xc, PLINTH_TOP, xc, BAND_TOP), { t: 0.3, edge: false });
-  obox(col.geo('facade.kerbConcrete', { level: 3, part: 'base ledge' }), F, -xc, xc, PLINTH_TOP - 0.07, PLINTH_TOP + 0.05, -BAND_IN - 0.02, -PLINTH_IN + 0.06);
-  const pier = col.geo('facade.plinth', { level: 3, part: 'band piers' });
-  for (let x = -xc + 4.3; x < xc - 2; x += 3 * PANEL_W + 0.08) obox(pier, F, x - 0.35, x + 0.35, PLINTH_TOP + 0.05, BAND_TOP, -BAND_IN, -0.08, 'b');
-  if (detail) {
-    const blade = col.geo('facade.louvre', { level: 3, part: 'louvres' });
-    for (let y = PLINTH_TOP + 0.3; y < BAND_TOP - 0.1; y += 0.25) obox(blade, F, -xc, xc, y, y + 0.045, -BAND_IN + 0.02, -0.14, 'blr');
-  }
 }
 
 export function buildFlanks(col, { detail = true } = {}) {
@@ -358,4 +336,4 @@ export function buildFlanks(col, { detail = true } = {}) {
   stageEnd(col, detail);
 }
 
-export const FLANK_INFO = { TC, OPEN_T0, OPEN_T1, OPEN_Y0, OPEN_Y1, S_DIAG, NOTCH_HALF, NOTCH_DEPTH, LIP_T };
+export const FLANK_INFO = { TC, OPEN_T0, OPEN_T1, OPEN_Y0, OPEN_Y1, S_DIAG, NOTCH_HALF, NOTCH_LEAN, NOTCH_DEPTH, LIP_T };

@@ -62,6 +62,14 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   warn: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.5"/>',
+  // facilities
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  locker: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M12 3.5v17M5 12h14M9.5 7.5v1.2M14.5 7.5v1.2M9.5 15.5v1.2M14.5 15.5v1.2"/>',
+  toilet: '<circle cx="7.5" cy="4.6" r="1.7"/><path d="M5.2 13.5V9.2a1 1 0 0 1 1-1h2.6a1 1 0 0 1 1 1v4.3M6.4 13v7.5M8.6 13v7.5"/><circle cx="16.5" cy="4.6" r="1.7"/><path d="M16.5 8.2 13.6 16h5.8zM15.5 16v4.5M17.5 16v4.5"/>',
+  access: '<circle cx="10.5" cy="4.3" r="1.7"/><path d="M10.5 7.5v6h5l2.3 5.2M10.5 10h4.2"/><path d="M8 11.4a5.4 5.4 0 1 0 7 6.6"/>',
+  nursing: '<path d="M9 9.5h6v9a2.5 2.5 0 0 1-2.5 2.5h-1A2.5 2.5 0 0 1 9 18.5zM10 9.5V7l2-3.5L14 7v2.5M9 13h3M9 16h3"/>',
+  kiosk: '<path d="M7 8.5h10l-1.1 12H8.1z"/><path d="M5.8 8.5h12.4M12.5 8.5l1.3-5 2.4.7M8 12.5h8"/>',
+  cloak: '<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V5.2h6V8M9.5 12v4M14.5 12v4"/>',
 };
 
 export function icon(name, size = 18) {

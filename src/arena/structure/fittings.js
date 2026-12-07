@@ -17,6 +17,22 @@ export function levelAt(y) {
 }
 
 /**
+ * Record where a public facility stands, for the facility markers of the app
+ * (group.userData.info.facilities): a point on its public face at floor level, the plan
+ * direction it faces (toward the people in front of it) and the direction along that face.
+ *   stand: [back, side] optional viewpoint in metres from the point, along `facing` / `along`
+ */
+export function facilityAnchor(kit, f, id, level, p, q, y, dp, dq, stand = null) {
+  const [x, z] = f.pt(p, q);
+  const n = f.dir(dp, dq);
+  const a = f.dir(Math.abs(dq), Math.abs(dp));
+  const r3 = (v) => +v.toFixed(3);
+  const rec = { id, level, position: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], facing: n.map(r3), along: a.map(r3) };
+  if (stand) rec.stand = stand;
+  (kit.info.facilities ||= []).push(rec);
+}
+
+/**
  * Column that runs through several storeys: one box per storey so the floor selector can
  * hide it level by level. matOf(level) → material id.
  */
@@ -180,7 +196,7 @@ export function wcEntrance(kit, f, level, { p, q, axis = 'p', into = 1, y, w = 1
  * through (p, q) (centre of the opening); `into` = ±1 points into the recess.
  * The descriptor is stored in kit.info.kiosks for the venues module.
  */
-export function kioskShell(kit, f, level, { id, p, q, axis = 'p', into = 1, y, w = 8.5, depth = 2.6, h = 2.4, top = null, wallMat = 'kioskShell' }) {
+export function kioskShell(kit, f, level, { id, p, q, axis = 'p', into = 1, y, w = 8.5, depth = 2.6, h = 2.4, top = null, wallMat = 'kioskShell', stand = null }) {
   const along = axis === 'p' ? [1, 0] : [0, 1];
   const across = axis === 'p' ? [0, into] : [into, 0];
   const L = (u, v) => [p + along[0] * u + across[0] * v, q + along[1] * u + across[1] * v];
@@ -209,6 +225,7 @@ export function kioskShell(kit, f, level, { id, p, q, axis = 'p', into = 1, y, w
   const [x, z] = f.pt(p, q);
   const n = f.dir(-across[0], -across[1]);
   (kit.info.kiosks ||= []).push({ id, level, position: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], facing: [+n[0].toFixed(3), +n[1].toFixed(3)], width: w, depth, height: h });
+  facilityAnchor(kit, f, `kiosk-${id}`, level, p, q, y, -across[0], -across[1], stand);
 }
 
 /** Fire-hydrant cabinet with its red lamp, on a wall face at (p, q) facing the local direction (dp, dq). */

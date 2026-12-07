@@ -5,13 +5,14 @@
 // on; the prop is modelled with its front toward −Z and its length along +X, then rotated by
 // rotY about +Y (same convention as the seats in core/seating.js).
 import * as THREE from 'three';
-import { GLASS_BOX } from '../../core/envelope.js';
+import { GLASS_BOX, Z } from '../../core/envelope.js';
+import { ARENA_STREET, flankPoint } from '../../core/arenaStreet.js';
 import { merge, metricUV, box, cylinder } from '../../core/geom.js';
 import { M, E } from './mats.js';
 import { Bag, Tris, beam, instanced, lbox, frame, pointInRing, stairProfile, trs, tube } from './kit.js';
 import { blockText, textWidth, rnd } from './facade.js';
 import {
-  ARENA_DECK_RING, BAY_TENT, FACET_L, FACET_R, H, HF, JOG_T, LIFT_E, LIFT_N, LIFT_S, LIFT_W, NGATE, P, PF, PLAZA_RING, SITE_TREES, STEPS, WALL_OFF, Y_DECK, Y_PLAZA,
+  ARENA_DECK_RING, BAY_TENT, FACET_L, FACET_R, H, HF, JOG_T, LIFT_E, LIFT_N, LIFT_S, LIFT_W, NGATE, P, PF, PLAZA_RING, SITE_TREES, STEPS, Y_DECK, Y_PLAZA,
 } from './layout.js';
 import { VISION } from './hilton.js';
 
@@ -72,13 +73,8 @@ function computeSlots() {
   for (const t of [21.4, 29.6]) add('bollard', FACET_L.at(t, 9.3), 0.05);
   for (let x = NGATE.x0 + 1; x <= NGATE.x1 + 6; x += 3.2) add('bollard', [x, NGATE.zFoot + 7.6], 0.09);
 
-  // --- red outdoor locker banks along the deck-level wall (0.9 m modules) ---------------------
-  for (const [f, rot] of [[FACET_R, rotR], [FACET_L, rotL]]) {
-    for (const [t0, t1] of [[10.6, 21.4], [34.6, 55.3]]) {
-      for (let t = t0 + 0.45; t < t1; t += 0.9) add('locker_bank', f.at(t, WALL_OFF + 0.8), D, rot);
-    }
-  }
-  for (const sg of [-1, 1]) for (let x = 24.4 + 0.45; x < 34.4; x += 0.9) add('locker_bank', [sg * x, GLASS_BOX.zBack + 0.8], D, faceTo(0, 1));
+  // (The outdoor coin lockers are not on the entrance facets: they stand in rooms off Arena Street,
+  // the walk along the flanks and round the stage end, see arena/exterior/arenaStreet.js.)
 
   // --- crowd barriers in front of the Main Entrance ---------------------------------------------
   for (let x = -20.9; x <= 21; x += 2.2) if (Math.abs(x) > 1.5) add('crowd_barrier', [x, GLASS_BOX.zFront + 1.5], D);
@@ -97,13 +93,36 @@ function computeSlots() {
   add('brick_lift_tower', LIFT_E, 0, 0);
 
   // --- trees on the site (surveyed positions that are not under a deck) ----------------------------
+  // The survey (OpenStreetMap, 2015) predates the building: trees inside the building line, under
+  // Arena Street or so close to it that their crown would stand in the walk are left out.
   SITE_TREES.forEach(([x, z], i) => {
     if (pointInRing(x, z, ARENA_DECK_RING) || pointInRing(x, z, PLAZA_RING)) return;
+    if (nearArenaStreet(x, z)) return;
     add('street_tree', [x, z], 0.05, rnd(i, 3) * Math.PI * 2);
   });
   // specimen trees of the garden beside the North Gate stair (photos B8, T2)
   for (const [x, z] of [[-1.5, 130.5], [-9.5, 129.8], [1.5, 136.5], [-20, 124.5], [-27.5, 119.2]]) add('street_tree', [x, z], 0.3, rnd(x | 0, 9) * 6);
   return s;
+}
+
+/**
+ * True for a ground-level point inside the footprint of the arena and Arena Street or within
+ * `margin` of the walk's outer edge. The stand-in crown is up to 1.65 m wide at y 4-6.5, the
+ * walk's fascia hangs down to y 5.3, so a tree needs that much room beside the edge.
+ */
+function nearArenaStreet(x, z, margin = 1.8) {
+  const st = ARENA_STREET;
+  const far = st.flank.out + margin;
+  if (z < Z.stageEndFacade - st.stage.out - margin) return false; // beyond the stage-end edge
+  for (const sg of [1, -1]) {
+    // flank coordinates (t along, n outward) of the point
+    const [ox, oz] = flankPoint(sg, 0, 0);
+    const [ax, az] = flankPoint(sg, 1, 0);
+    const t = (x - ox) * (ax - ox) + (z - oz) * (az - oz);
+    const n = (x - ox) * (az - oz) * sg - (z - oz) * (ax - ox) * sg;
+    if (n > far || t > st.flank.wallEnd + margin) return false; // outside this flank's edge line, or past the entrance end
+  }
+  return true;
 }
 
 export const PROP_SLOTS = Object.freeze(computeSlots());
@@ -165,13 +184,6 @@ export function buildFurniture(bag, rails, ctx) {
     place(out, 'planter', [[box(0, 0.3, 0, 1.6, 0.6, 0.6), M('precinct.planter')], [metricUV(g), M('precinct.planting')]]);
   }
   place(out, 'bollard', [[merge([cylinder(0, 0, 0, 0.85, 0.075, 10), cylinder(0, 0, 0.85, 0.88, 0.085, 10)]), M('precinct.bollard')]]);
-  // --- red locker module: 0.9 x 0.65 x 2.0 m, five tiers of doors (recessed joints) ------------
-  {
-    const body = [box(0, 1.0, 0.05, 0.9, 2.0, 0.6)];
-    const doors = [];
-    for (let c = 0; c < 2; c++) for (let k = 0; k < 5; k++) doors.push(box(-0.225 + c * 0.45, 0.24 + k * 0.38, -0.262, 0.42, 0.35, 0.025));
-    place(out, 'locker_bank', [[merge(body), M('precinct.darkMetal')], [merge(doors), M('precinct.locker')]]);
-  }
   // --- crowd barrier: interlocking steel barrier 2.0 x 1.1 m -----------------------------------------
   {
     const g = [beam([-1, 1.05, 0], [1, 1.05, 0], 0.04, 0.04), beam([-1, 0.22, 0], [1, 0.22, 0], 0.04, 0.04)];

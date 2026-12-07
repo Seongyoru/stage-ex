@@ -10,6 +10,7 @@
 // every fog-enabled material fades by radial distance from the diorama centre in
 // addition to a light aerial perspective.
 import * as THREE from 'three';
+import { ARENA_STREET, flankPoint } from '../core/arenaStreet.js';
 import { BACKSTAGE_ROOF_Y, DIORAMA, GLASS_BOX, L3_WALL_RING, LEVEL_Y, ROOF_OUTLINE, Z, roofY } from '../core/envelope.js';
 import { lonLatToWorld } from '../core/frame.js';
 import { SPEC } from '../core/spec.js';
@@ -186,12 +187,43 @@ const OUTLINE_EDGES = ROOF_OUTLINE.map(([x, z], i) => {
 let ringY = NaN;
 let ring = L3_WALL_RING;
 
+// LEVEL 3 storey: Arena Street runs along both flanks under the white upper volume, open to the
+// air, so the outer wall there is the wall of the walk, flank.recess behind the roof outline
+// (core/arenaStreet.js). L3_WALL_RING with its two flank edges moved onto that wall face; the
+// stage end and the entrance facets are the lines of L3_WALL_RING, unchanged.
+// Corners of L3_WALL_RING: 0 / 1 = stage end (house right / left), 9 / 2 = where the flank meets
+// the entrance facet (as in site/precinct/layout.js).
+const STREET_WALL_RING = (() => {
+  const out = L3_WALL_RING.map(([x, z]) => [x, z]);
+  const n = out.length;
+  // where the line through p along d meets the line through q and r
+  const meet = (p, d, q, r) => {
+    const ex = r[0] - q[0];
+    const ez = r[1] - q[1];
+    const k = ((q[0] - p[0]) * ez - (q[1] - p[1]) * ex) / (d[0] * ez - d[1] * ex);
+    return [p[0] + d[0] * k, p[1] + d[1] * k];
+  };
+  for (const [sg, stage, facet, facetEnd] of [[1, 0, n - 1, n - 2], [-1, 1, 2, 3]]) {
+    const p = flankPoint(sg, 0, -ARENA_STREET.flank.recess);
+    const q = flankPoint(sg, 1, -ARENA_STREET.flank.recess);
+    const d = [q[0] - p[0], q[1] - p[1]];
+    out[stage] = meet(p, d, L3_WALL_RING[0], L3_WALL_RING[1]);
+    out[facet] = meet(p, d, L3_WALL_RING[facet], L3_WALL_RING[facetEnd]);
+  }
+  return out;
+})();
+// the walk is open from its deck (underside of the deck slab) up to the soffit of the upper volume
+const STREET_Y0 = ARENA_STREET.y - ARENA_STREET.fascia.slab;
+const STREET_Y1 = ARENA_STREET.soffitY;
+
 /**
  * Outer wall line of the building at height y (world ring): the LEVEL 3 wall ring below
- * the LEVEL 5 band, above it the roof outline with the rear facets set in to the wall of
- * that height, plus the glass box that stands in front of them.
+ * the LEVEL 5 band (in the LEVEL 3 storey with the flanks set back to the wall of Arena Street),
+ * above it the roof outline with the rear facets set in to the wall of that height, plus the
+ * glass box that stands in front of them.
  */
 function wallRing(y) {
+  if (y >= STREET_Y0 && y < STREET_Y1) return STREET_WALL_RING;
   if (y < REAR_SECTION[0][0]) return L3_WALL_RING;
   if (y === ringY) return ring;
   let i = REAR_SECTION.length - 1;

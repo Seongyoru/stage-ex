@@ -3,7 +3,7 @@
 // whose underside is the exposed black soffit of the storey below.
 import { frameC, frameW, xJ, aJ, RC0, RW0 } from './kit.js';
 import { WING_ANGLE } from '../../core/seating.js';
-import { R, Y, wallIn, A_IN, A_ZONE, BOX_HALF, bandRing, rectRing, CIRC, BS, GLASS_BOX } from './plan.js';
+import { R, Y, wallIn, A_IN, A_L3, L3_WALL_T, aL3Face, rAtZ, A_ZONE, STREET_ALCOVES, STREET_NICHE, STREET_NICHES, BOX_HALF, bandRing, rectRing, CIRC, BS, GLASS_BOX } from './plan.js';
 
 const SIN = Math.sin(WING_ANGLE);
 const COS = Math.cos(WING_ANGLE);
@@ -11,9 +11,13 @@ const COS = Math.cos(WING_ANGLE);
 /** Rear of the VIP box rooms built by arena/bowl = centre line of the VIP corridor wall (z = 78.7). */
 export const VIP_BACK_Z = R.vipWall - RC0;
 
-export function slab(kit, ring, holes, yTop, level, floorMat, t = 0.35) {
+/**
+ * `under` = outline of the structural slab where it differs from the floor finish: on LEVEL 3 the
+ * finish stops at the inner face of the walls of Arena Street and the slab runs on under them.
+ */
+export function slab(kit, ring, holes, yTop, level, floorMat, t = 0.35, under = ring) {
   kit.prismW(ring, yTop - 0.05, yTop, floorMat, level, { holes, bottom: false });
-  kit.prismW(ring, yTop - t, yTop - 0.05, 'soffit', level, { holes, top: false });
+  kit.prismW(under, yTop - t, yTop - 0.05, 'soffit', level, { holes, top: false });
 }
 
 const both = (fn) => [fn(1), fn(-1)];
@@ -54,26 +58,53 @@ const hole13 = (z0, z1) => {
 /**
  * Flank service zone between the hall side wall and the outer flank wall, as a world ring.
  * `recess` notches it around the recessed opening of the flank facade (LEVEL 6 / 7).
+ * `aOut(R)` = its outer edge: the inner face of the flank wall (LEVEL 3: the wall of Arena Street).
+ * `notches` = [r0, r1, a] in order of r: the outer edge steps in to lateral a between apothems r0 and r1.
  */
-function flankStrip(s, rEnd, recess = false, zStart = BS.z1) {
+function flankStrip(s, rEnd, recess = false, zStart = BS.z1, aOut = () => A_IN, notches = recess ? [[...CIRC.flankRecess.r, CIRC.flankRecess.a]] : []) {
   const f = frameW(s);
   const rAt = (a) => RW0 + (zStart + a * SIN) / COS;
-  const k = CIRC.flankRecess;
-  const outer = recess ? [f.pt(A_IN, k.r[0]), f.pt(k.a, k.r[0]), f.pt(k.a, k.r[1]), f.pt(A_IN, k.r[1])] : [];
-  return [f.pt(A_ZONE, rAt(A_ZONE)), f.pt(A_IN, rAt(A_IN)), ...outer, f.pt(A_IN, rEnd), f.pt(A_ZONE, rEnd)];
+  const r0 = rAt(aOut(rAt(aOut(rEnd)))); // where the outer edge meets the line z = zStart
+  const outer = notches.flatMap(([q0, q1, a]) => [f.pt(aOut(q0), q0), f.pt(a, q0), f.pt(a, q1), f.pt(aOut(q1), q1)]);
+  return [f.pt(A_ZONE, rAt(A_ZONE)), f.pt(aOut(r0), r0), ...outer, f.pt(aOut(rEnd), rEnd), f.pt(A_ZONE, rEnd)];
 }
 
-/** Backstage block floor plate (with the notch of the stage-end facade on the axis). */
-export function backstageRing() {
-  const w0 = BS.halfWidth(BS.z0);
-  const w1 = BS.halfWidth(BS.z1);
+/**
+ * Rooms arena/exterior sets into the LEVEL 3 flank zone from Arena Street, as notches of the floor
+ * FINISH of side s (they have a floor of their own at the same level; the structural slab runs on
+ * under them): the locker rooms behind the open doors, over all but the last 0.1 m of the zone, and
+ * the recessed doorways.
+ */
+const streetRooms = (s) =>
+  [...STREET_ALCOVES[s].map((q) => [...q, A_ZONE + 0.1]), ...STREET_NICHES[s].map((q) => [...q, A_L3 + L3_WALL_T - STREET_NICHE.depth])].sort((p, q) => p[0] - q[0]);
+
+/**
+ * Edge of the LEVEL 3 storey along Arena Street as a lateral station at apothem R: the floor finish
+ * stops at the inner face of the wall of the walk (A_L3), the structural slab (`under`) runs on
+ * under that wall to its outer face, where the deck of the walk (arena/exterior) begins.
+ */
+const l3Edge = (under) => (under ? aL3Face : () => A_L3);
+
+/**
+ * Backstage block floor plate (with the notch of the stage-end facade on the axis).
+ * `l3` = 'finish' | 'slab': the LEVEL 3 plate, which ends at the walls of Arena Street on the
+ * flanks and at the stage end (see l3Edge). On LEVEL 3 the notch is the locker room behind the
+ * centre door of the stage end (arena/exterior), so the plate has no floor there either.
+ */
+export function backstageRing(l3 = null) {
+  const under = l3 === 'slab';
+  const z0 = l3 === null ? BS.z0 : BS.z0L3 - (under ? L3_WALL_T : 0);
+  const edge = l3Edge(under);
+  const hw = l3 === null ? BS.halfWidth : (z) => BS.halfWidthL3(z, edge(rAtZ(z, edge(rAtZ(z, A_L3)))));
+  const w0 = hw(z0);
+  const w1 = hw(BS.z1);
   return [
-    [BS.notchHalf, BS.z0],
-    [w0, BS.z0],
+    [BS.notchHalf, z0],
+    [w0, z0],
     [w1, BS.z1],
     [-w1, BS.z1],
-    [-w0, BS.z0],
-    [-BS.notchHalf, BS.z0],
+    [-w0, z0],
+    [-BS.notchHalf, z0],
     [-BS.notchHalf, BS.notchZ],
     [BS.notchHalf, BS.notchZ],
   ];
@@ -110,8 +141,9 @@ export function buildSlabs(kit) {
   // LEVEL 3: main foyer, wing concourses, the cross-aisle behind the Lower Stand, glass box
   // (the 3 m cross-aisle directly behind row 29 is part of the stand, built by arena/bowl)
   // (the 3 m cross-aisle behind row 29 and the wall behind it, 0.3 m, are built by arena/bowl)
-  const foyer = bandRing({ rc0: R.l3Back + 3.3, r1: wallIn(0), box: true, boxZ: GLASS_BOX.doorZ, boxHalf: GLASS_BOX.halfWidth });
-  slab(kit, foyer, [...hole13(...s13.open3), ...holeLifts()], Y[3], 3, 'floorFoyer');
+  // On the flanks the storey ends at the wall of Arena Street (A_L3), not at the flank wall above and below.
+  const foyer = (edge) => bandRing({ rc0: R.l3Back + 3.3, r1: wallIn(0), aEnd0: edge(R.l3Back + 3.3), aEnd: edge(wallIn(0)), box: true, boxZ: GLASS_BOX.doorZ, boxHalf: GLASS_BOX.halfWidth });
+  slab(kit, foyer(l3Edge(false)), [...hole13(...s13.open3), ...holeLifts()], Y[3], 3, 'floorFoyer', 0.35, foyer(l3Edge(true)));
 
   // LEVEL 4: mezzanine
   slab(kit, l4Ring(), [], Y[4], 4, 'floorSealed', 0.3);
@@ -177,7 +209,10 @@ export function buildSlabs(kit) {
   for (const s of [1, -1]) {
     const lf = CIRC.liftFlank;
     const hole = [rectRing(frameW(s), lf.a[0] + 0.2, lf.a[1] - 0.2, lf.r[0] + 0.2, lf.r[1] - 0.2)];
-    slab(kit, flankStrip(s, R.l3Back + 3.3), hole, Y[3], 3, 'floorBoh', 0.3);
+    // LEVEL 3: what is left of the zone behind the wall of Arena Street, 1.9 m. The locker rooms of
+    // arena/exterior stand on this slab and bring their own floor finish (streetRooms); the lift
+    // passes through without a stop.
+    slab(kit, flankStrip(s, R.l3Back + 3.3, false, BS.z1, l3Edge(false), streetRooms(s)), hole, Y[3], 3, 'floorBoh', 0.3, flankStrip(s, R.l3Back + 3.3, false, BS.z1, l3Edge(true)));
     slab(kit, flankStrip(s, R.l5BackW), hole, Y[5], 5, 'floorBoh', 0.3);
     slab(kit, flankStrip(s, R.l5BackW + 0.3, true), hole, Y[6], 6, 'floorBoh', 0.3);
     slab(kit, flankStrip(s, R.l7Gate, true), hole, Y[7], 7, 'floorDark', 0.3);
@@ -196,8 +231,17 @@ export function buildSlabs(kit) {
     ...both((s) => rectRing(frameC(s), BS_STAIR.x[0] + 0.2, BS_STAIR.x[1] - 0.2, BS_STAIR.z[0] + 0.2 + RC0, BS_STAIR.z[1] - 0.2 + RC0)),
   ];
   kit.prismW(bs, -0.2, 0.02, 'floorBoh', 1, { bottom: false });
-  for (const lv of BS.levels) slab(kit, bs, bsHoles, Y[lv], lv, lv === 9 ? 'floorBoh' : 'floorBackstage', 0.35);
+  for (const lv of BS.levels) {
+    // LEVEL 3: the plate ends at the walls of Arena Street (finish at their inner face, slab under them)
+    if (lv === 3) slab(kit, backstageRing('finish'), bsHoles, Y[lv], lv, 'floorBackstage', 0.35, backstageRing('slab'));
+    else slab(kit, bs, bsHoles, Y[lv], lv, lv === 9 ? 'floorBoh' : 'floorBackstage', 0.35);
+  }
 }
 
-/** Backstage stair cores (one each side): plan rectangle |x| × z. */
-export const BS_STAIR = Object.freeze({ x: [10.6, 19.6], z: [-34.1, -30.5] });
+/**
+ * Backstage stair cores (one each side): plan rectangle |x| × z. They stand against the stage-end
+ * wall beside the backstage lift (house right: back to back with it) and run through every level,
+ * so their far end has to stay inside the LEVEL 3 plate, where the wall of Arena Street cuts the
+ * corner: at z = −34.1 its inner face is 18.28 m from the axis.
+ */
+export const BS_STAIR = Object.freeze({ x: [8.6, 17.6], z: [-34.1, -30.5] });

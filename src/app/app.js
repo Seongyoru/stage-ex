@@ -11,7 +11,8 @@ import { Environment } from './environment.js';
 import { CameraRig } from './rig.js';
 import { Visibility, moduleVisible } from './visibility.js';
 import { Section } from './section.js';
-import { Labels, builtinLabels, normalise as normaliseLabels } from './labels.js';
+import { Labels, builtinLabels, lengthInsideArena, normalise as normaliseLabels } from './labels.js';
+import { Facilities } from './facilities.js';
 import { Walker, buildCollider, COLLIDER_LAYERS, WALK_RADIUS } from './walk.js';
 import { resolveSeat, adjacentSeat, adjacentRow, seatPose, pickSeat, makeSeatMarker, findSpecialSeat, isSpecial } from './seats.js';
 import { VIEWS, HOME_VIEW, viewById, WALK_STARTS, FLIGHT_STARTS, levelView, sectionView, SECTION_RANGE } from './views.js';
@@ -30,11 +31,13 @@ function autoQuality() {
 }
 
 export class App {
-  constructor({ canvas, uiRoot, labelRoot, loading }) {
+  constructor({ canvas, uiRoot, labelRoot, loading, facilities = null }) {
     this.canvas = canvas;
     this.uiRoot = uiRoot;
     this.labelRoot = labelRoot;
     this.loading = loading;
+    /** Facility data of the venue (lockers, toilets, kiosks): see src/data/k-arena-facilities.js. */
+    this.facilityData = facilities;
     this.init = parseUrl();
     const init = this.init;
     const quality = init.quality || autoQuality();
@@ -68,6 +71,9 @@ export class App {
       levelGhost: init.levelGhost ?? true,
       quality,
       ui: init.ui,
+      // facility layer: which categories are marked, and the selected place (id)
+      facShow: Object.freeze(Object.fromEntries((facilities?.categories || []).map((c) => [c.id, (init.fac || []).includes(c.id)]))),
+      fac: null,
     });
 
     this.modules = new Map(); // id → build result
@@ -107,8 +113,28 @@ export class App {
     this.section = new Section(this.scene);
     this.labels = new Labels(this.labelRoot, this.camera);
     this.walker = new Walker(this.rig);
-    this.labels.occluder = (from, to) => this.walker.blocked(from, to);
+    // Labels inside are hidden behind walls and floors with the collision mesh. Without one
+    // (phones: it is only built for walking) a facility view inside falls back to distance,
+    // so that the names of other floors do not hang in the corridor.
+    this.labels.occluder = (from, to) => (this.collider
+      ? this.walker.blocked(from, to)
+      : !!this.s.fac && this.env.inside > 0.5 && (Math.abs(from.y - to.y) > 3.2 || from.distanceTo(to) > 24));
     this.labels.clipPlane = this.section.plane;
+    // facility markers: their own overlay above the labels, not switched by the label toggle
+    this.facRoot = document.createElement('div');
+    this.facRoot.id = 'facilities';
+    this.labelRoot.after(this.facRoot);
+    this.facilities = new Facilities(this.facRoot, this.camera, this.facilityData);
+    this.facilities.clipPlane = this.section.plane;
+    // like the labels: what stands outside behind the arena is not marked through it
+    this.facilities.behind = (from, to) => lengthInsideArena(from, to) > 16;
+    this.facilities.onPick = (id) => this.selectFacility(id);
+    // the wheel keeps zooming the view while the pointer is over a marker
+    this.facRoot.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.canvas.dispatchEvent(new WheelEvent('wheel', e));
+    }, { passive: false });
+    this.scene.add(this.facilities.beacon);
     this.marker = makeSeatMarker();
     this.scene.add(this.marker);
     this.model = new THREE.Group();
@@ -151,6 +177,7 @@ export class App {
     }
 
     this.labels.add(builtinLabels());
+    this.facilities.resolve(this.modules);
     this.ui.buildLayerList();
     this.ui.setStatus(this.failedModules(), this.missingModules());
     this.applyVisibility();
@@ -282,6 +309,11 @@ export class App {
       this.rig.jump(init.cam || levelView(s.level));
     } else if (init.cam) {
       this.rig.jump(init.cam);
+    } else if (!init.view && this.facilities.get(init.poi)?.pos) {
+      // a link to a facility without a camera pose: stand in front of it
+      const pose = this.facilities.viewOf(this.facilities.get(init.poi));
+      this.rig.jump(pose);
+      if (pose.inside) this.env.inside = 1;
     } else {
       const v = viewById(init.view) || viewById(HOME_VIEW);
       this.store.set({ view: v.id }, { silent: true });
@@ -290,11 +322,16 @@ export class App {
     }
     this.env.setState({ night: s.night, show: s.show, open: this.daylightInside() });
     this.env.apply(1, true);
+    // the selected facility of a link (not from a seat or a walk: selecting one leaves those modes)
+    const poi = this.facilities.get(init.poi);
+    // … nor in the plan of another LEVEL, where its marker would not be in the picture
+    if (poi?.pos && s.mode !== 'seat' && s.mode !== 'walk' && !(s.mode === 'levels' && poi.def.level !== s.level)) this.store.set({ fac: poi.def.id, facShow: Object.freeze({ ...s.facShow, [poi.def.cat]: true }) }, { silent: true });
     this.syncLabelContext();
     this.syncModeControls();
     this.ui.setCredit(s.aerial);
     this.ui.syncAll();
     this.updateUrl();
+    if (s.fac) requestAnimationFrame(() => this.layoutChanged()); // room for its card
   }
 
   // =========================================================================================
@@ -318,7 +355,7 @@ export class App {
     if ((has('telescopic') || has('stageKit')) && s.mode === 'walk') this.ensureCollider();
     if (has('labels')) this.labels.setEnabled(s.labels);
     if (has('curtains')) this.applyCurtains();
-    if (has('ui') || has('mode')) requestAnimationFrame(() => this.layoutChanged());
+    if (has('ui') || has('mode') || has('fac')) requestAnimationFrame(() => this.layoutChanged());
     if (has('aerial')) this.applyAerial();
     // the marker shows a seat picked from outside; never the one the viewer sits in
     if (has('seat') || has('picked') || has('mode')) this.highlight(s.mode === 'seat' ? null : s.picked);
@@ -340,6 +377,20 @@ export class App {
     const s = this.s;
     this.labels.anchorLevels(s.mode === 'section' ? s.sectionAxis : null, s.sectionPos);
     this.labels.setContext({ cut: s.mode === 'section', level: s.level, roofOpen: s.roofOpen || s.layers.roof === false, layers: s.layers, mode: s.mode, stageKit: s.stageKit });
+    this.syncFacilities();
+  }
+
+  /** Markers follow the state: categories, the selected place, the floor selector, the cut, the seat. */
+  syncFacilities() {
+    const s = this.s;
+    const fac = this.facilities;
+    if (!fac?.enabled) return;
+    const seated = s.mode === 'seat' && s.seat;
+    fac.setShow(s.facShow);
+    if (fac.selected !== s.fac) fac.select(s.fac);
+    fac.setContext({ level: s.mode === 'levels' ? s.level : null, cut: s.mode === 'section', storey: seated ? this.facilityData.seatLevel?.(s.seat) ?? s.seat.tier : null });
+    fac.setPinned(seated ? fac.nearest(s.seat).map((r) => r.it.def.id) : null);
+    this.invalidate();
   }
 
   applyVisibility() {
@@ -454,7 +505,7 @@ export class App {
     }
     if (prev === 'section') this.section.enable(false);
     this.env.forceInside = null;
-    const patch = { mode, picked: null, fly: false };
+    const patch = { mode, picked: null, fly: false, fac: null };
     if (prev === 'levels') patch.level = null;
 
     // enter
@@ -502,9 +553,9 @@ export class App {
         this.rig.look.exitLock();
       }
       if (prev === 'section') this.section.enable(false);
-      this.set({ mode: 'explore', picked: null, fly: false, level: null, view: id });
+      this.set({ mode: 'explore', picked: null, fly: false, level: null, view: id, fac: null });
       this.syncModeControls();
-    } else this.set({ view: id, picked: null });
+    } else this.set({ view: id, picked: null, fac: null });
     this.env.forceInside = v.inside ? 1 : 0;
     return this.rig.flyTo(v, opts).then((ok) => {
       this.env.forceInside = null;
@@ -532,7 +583,7 @@ export class App {
         this.rig.look.exitLock();
       }
       if (s.mode === 'section') this.section.enable(false);
-      this.set({ mode: 'seat', seat, picked: null, view: null, level: null, fly: false });
+      this.set({ mode: 'seat', seat, picked: null, view: null, level: null, fly: false, fac: null });
       this.syncModeControls();
     } else this.set({ seat, picked: null });
     return this.flySeat(seat, opts);
@@ -741,7 +792,7 @@ export class App {
     if (this.section.active) this.section.enable(false);
     this.env.forceInside = null;
     this.outdoorFlight = true;
-    this.set({ mode: 'walk', fly: true, flightStart: start.id, picked: null, level: null, view: null });
+    this.set({ mode: 'walk', fly: true, flightStart: start.id, picked: null, level: null, view: null, fac: null });
     this.rig.jump(pose);
     this.walker.startFlight(pose.pos);
     this.syncModeControls();
@@ -787,8 +838,60 @@ export class App {
       this.setMode('levels');
       return;
     }
-    this.set({ level });
+    // a selected facility of another level would be out of the picture
+    this.set(this.facilities.get(this.s.fac)?.def.level === level ? { level } : { level, fac: null });
     this.rig.flyTo(levelView(level));
+  }
+
+  // --- facilities -------------------------------------------------------------------------------
+  /** Switch the markers of a category on or off. */
+  toggleFacilityCategory(cat, on = !this.s.facShow[cat]) {
+    const patch = { facShow: Object.freeze({ ...this.s.facShow, [cat]: !!on }) };
+    if (!on && this.facilities.get(this.s.fac)?.def.cat === cat) patch.fac = null;
+    this.set(patch);
+  }
+
+  /** Leave whatever mode is on for a free look at a facility (`mode` = 'explore' or 'levels'). */
+  _facilityMode(it, mode) {
+    const s = this.s;
+    if (s.mode === 'walk') {
+      this.walker.stop();
+      this.rig.look.exitLock();
+    }
+    if (s.mode === 'section') this.section.enable(false);
+    this.set({ mode, level: mode === 'levels' ? it.def.level : null, view: null, picked: null, fly: false, fac: it.def.id, facShow: Object.freeze({ ...s.facShow, [it.def.cat]: true }) });
+    this.syncModeControls();
+  }
+
+  /** Select a facility: mark it and move to a viewpoint in front of it. */
+  selectFacility(id) {
+    const it = this.facilities.get(id);
+    if (!it?.pos) return Promise.resolve(false);
+    this._facilityMode(it, 'explore');
+    const pose = this.facilities.viewOf(it);
+    this.env.forceInside = pose.inside ? 1 : 0;
+    return this.rig.flyTo(pose).then((ok) => {
+      this.env.forceInside = null;
+      this.updateUrl();
+      return ok;
+    });
+  }
+
+  /** Show the selected facility in the plan of its building LEVEL (floor selector). */
+  showFacilityPlan(id) {
+    const it = this.facilities.get(id);
+    if (!it?.pos || it.def.level === null) return Promise.resolve(false);
+    this._facilityMode(it, 'levels');
+    this.env.forceInside = 0;
+    return this.rig.flyTo(this.facilities.planOf(it)).then((ok) => {
+      this.env.forceInside = null;
+      this.updateUrl();
+      return ok;
+    });
+  }
+
+  clearFacility() {
+    this.set({ fac: null });
   }
 
   // =========================================================================================
@@ -884,6 +987,7 @@ export class App {
       if (this.ui.dialogOpen) this.ui.closeDialog();
       else if (!s.ui) this.set({ ui: true });
       else if (s.picked) this.clearPick();
+      else if (s.fac) this.clearFacility();
       else if (s.mode !== 'explore' && !s.locked) this.setMode('explore');
       return;
     }
@@ -972,6 +1076,12 @@ export class App {
       if (r.width > w * 0.9) oy = Math.max(0, h - r.top) / 2;
       else ox = r.right / 2;
     }
+    // on a phone the card of the selected facility lies over the top of the picture
+    const hud = this.ui.refs.hud;
+    if (this.s.ui && hud && !hud.hidden && hud.classList.contains('hud-fac')) {
+      const r = hud.getBoundingClientRect();
+      if (r.width > w * 0.9 && r.top < h / 2) oy -= r.height / 2;
+    }
     const key = `${w}|${h}|${Math.round(ox)}|${Math.round(oy)}`;
     if (key !== this._layoutKey) {
       this._layoutKey = key;
@@ -979,6 +1089,7 @@ export class App {
       else this.camera.clearViewOffset();
     }
     this.labels.dirty = true;
+    if (this.facilities) this.facilities.dirty = true;
     this.invalidate();
   }
 
@@ -1051,10 +1162,14 @@ export class App {
       }
     }
 
-    if (camMoved || this.labels.dirty || this._insidePrev !== this.env.inside > 0.5) {
+    if (camMoved || this.labels.dirty || this.facilities.dirty || this._insidePrev !== this.env.inside > 0.5) {
       this._insidePrev = this.env.inside > 0.5;
       this.labels.setContext({ inside: this.env.inside });
       this.camera.updateMatrixWorld(); // projection below must use this frame's pose
+      // facility markers first: the labels keep clear of them
+      this.facilities.context.inside = this.env.inside;
+      this.facilities.update(this.gfx.width, this.gfx.height);
+      this.labels.obstacles = this.facilities.boxes;
       this.labels.update(this.gfx.width, this.gfx.height);
       const f = this.camera.getWorldDirection((this._fwd ||= new THREE.Vector3()));
       // looking straight down, use the camera's up direction instead

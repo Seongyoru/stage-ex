@@ -6,7 +6,7 @@ import './styles/experience.css';
 document.documentElement.lang = language;
 const params = new URLSearchParams(location.search);
 const id = params.get('venue');
-const legacy = ['view','cam','q','mods','night','show','ui','roof','hide','stand','labels','arena','kit','curtains','aerial','debug','dpr'];
+const legacy = ['view','cam','q','mods','night','show','ui','roof','hide','stand','labels','arena','kit','curtains','aerial','debug','dpr','fac','poi'];
 const venue = id ? venues.find(v => v.id === id) : legacy.some(key => params.has(key)) ? kArena : null;
 if (venue) {
   document.body.classList.add('viewer');

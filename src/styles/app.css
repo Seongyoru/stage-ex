@@ -1424,3 +1424,501 @@ kbd {
     transition: none !important;
   }
 }
+
+/* -------------------------------------------------------------------------- facilities */
+/* Coin lockers, toilets, kiosks: one colour and one pictogram per category, used by the
+   markers in the 3D view, the switches, the list and the readout. */
+:root {
+  --fac-locker: #c9a8ff;
+  --fac-toilet: #6fd3f2;
+  --fac-kiosk: #ff9d73;
+}
+
+.fac-locker {
+  --fac: var(--fac-locker);
+}
+
+.fac-toilet {
+  --fac: var(--fac-toilet);
+}
+
+.fac-kiosk {
+  --fac: var(--fac-kiosk);
+}
+
+#facilities {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.fac {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px 0 5px;
+  border-radius: 11px;
+  background: var(--fac);
+  border: 1.5px solid rgba(12, 14, 18, 0.9);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+  color: #10141a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.fac .ico:only-child {
+  margin-right: -2px;
+}
+
+.fac .ico svg,
+.fac-badge .ico svg,
+.hud-near-chip .ico svg {
+  stroke-width: 2;
+}
+
+.fac::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  background: rgba(12, 14, 18, 0.9);
+}
+
+.fac:hover {
+  filter: brightness(1.12);
+}
+
+.fac-approx {
+  border-style: dashed;
+}
+
+/* stacked above a nearer marker: no stem, it does not point at its own spot */
+.fac-lift::after {
+  display: none;
+}
+
+.fac.sel {
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  z-index: 2;
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .fac {
+    height: 26px;
+    padding: 0 9px 0 7px;
+    border-radius: 13px;
+  }
+}
+
+/* the block in the control panel */
+.fac-block {
+  border-top: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.fac-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fac-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  /* 4 px at the sides: the longest label (ja "ロッカー", 52 px) needs 3 px more than 6 px left it */
+  padding: 4px 4px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.fac-chip .ico {
+  color: var(--fac);
+}
+
+.fac-chip:hover {
+  border-color: var(--fac);
+}
+
+.fac-chip[aria-pressed='true'] {
+  background: var(--fac);
+  border-color: var(--fac);
+  color: #10141a;
+}
+
+.fac-chip[aria-pressed='true'] .ico {
+  color: inherit;
+}
+
+.fac-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.fac-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: start;
+  line-height: 1.35;
+}
+
+.fac-row:hover {
+  background: var(--hover);
+}
+
+.fac-row.on {
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.fac-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fac-row-text b {
+  display: block;
+  font-weight: 600;
+}
+
+.fac-row-text small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.fac-row-text .fac-tag {
+  color: var(--danger);
+}
+
+.fac-dist {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fac-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--fac);
+  color: #10141a;
+  flex: none;
+}
+
+.fac-info-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fac-info-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.fac-info-btn:hover {
+  background: var(--hover);
+}
+
+.fac-src {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.fac-src a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fac-src a:hover {
+  color: var(--text);
+}
+
+.doc .fac-src {
+  margin: 6px 0 0;
+}
+
+.fac-doc .facts th {
+  width: 34%;
+}
+
+.fac-gaps li {
+  color: var(--muted);
+}
+
+/* readout of the selected place */
+.hud-fac {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 11px 10px 11px 16px;
+  /* the readout is centred with left + translate, so shrink-to-fit would only give it the
+     space to the right of its centre: take the width the content asks for, up to the limit */
+  width: max-content;
+  max-width: min(720px, calc(100% - var(--panel-w) - 110px));
+}
+
+.fac-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  font-size: 15px;
+}
+
+.fac-card-title b {
+  font-weight: 650;
+}
+
+.fac-card-title small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.fac-card-line {
+  margin-top: 5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fac-card-more {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fac-card-more.warn-text {
+  color: var(--danger);
+}
+
+.fac-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+  max-width: 300px;
+}
+
+.ghost-btn.small {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* nearest places in the seat readout: a row across its foot */
+.hud-seat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 9px;
+}
+
+.hud-near {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.hud-near-label {
+  margin-right: 2px;
+  font-size: 10.5px;
+  color: var(--dim);
+}
+
+.hud-near-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-radius: 13px;
+  border: 1px solid var(--line-strong);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-near-chip .ico,
+.hud-near-chip b {
+  color: var(--fac);
+}
+
+.hud-near-chip small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.hud-near-chip:hover {
+  background: var(--hover);
+  border-color: var(--fac);
+}
+
+/* way in while the panel is closed */
+.fac-fab {
+  display: none;
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px 0 11px;
+  border-radius: 20px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-weight: 650;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.fac-fab .ico {
+  color: var(--accent);
+}
+
+#ui.panel-closed .fac-fab:not([hidden]) {
+  display: inline-flex;
+}
+
+@media (pointer: coarse) {
+  /* clear of the joystick */
+  #ui.walking .fac-fab {
+    bottom: calc(max(26px, env(safe-area-inset-bottom)) + 130px);
+  }
+}
+
+@media (max-width: 760px) {
+  .hud-fac {
+    width: calc(100% - 16px);
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 9px 10px 9px 12px;
+  }
+
+  .fac-actions {
+    max-width: none;
+    justify-content: flex-start;
+  }
+
+  .fac-actions .tool {
+    margin-left: auto;
+  }
+
+  .fac-card-title {
+    font-size: 14px;
+  }
+
+  .fac-fab {
+    bottom: max(22px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 761px) {
+  #ui.panel-closed .hud-fac {
+    max-width: min(720px, calc(100% - 130px));
+  }
+}
+
+/* panel open on a narrow window: not enough room for text and buttons side by side */
+@media (min-width: 761px) and (max-width: 1180px) {
+  #ui:not(.panel-closed) .hud-fac {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    /* its buttons are on the bottom row here: keep them clear of the attribution line */
+    bottom: max(44px, env(safe-area-inset-bottom));
+  }
+
+  #ui:not(.panel-closed) .hud-fac .fac-actions {
+    max-width: none;
+    justify-content: flex-start;
+  }
+
+  #ui:not(.panel-closed) .hud-fac .fac-actions .tool {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .hud-near {
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  .viewer .hud-seat {
+    row-gap: 6px;
+  }
+
+  .hud-near-chip {
+    height: 24px;
+    padding: 0 6px 0 5px;
+    font-size: 11.5px;
+  }
+}

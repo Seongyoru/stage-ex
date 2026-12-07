@@ -259,7 +259,7 @@ Names from the official site plan (全体配置図) printed in Leisure Industry 
 - **South Gate (サウスゲート):** stairs on the south side between / under the towers; from Shin-Takashima you climb them and walk through the Hilton pilotis passage to the plaza, arena on the right. Has the lift and slope for wheelchairs (CONFIRMED, FAQ).
 - **North Gate (ノースゲート):** the wide stairs on the north edge down to the north road; stairs to Parking P1 (CONFIRMED, FAQ).
 - **East Gate (イーストゲート):** north-east end of the arena terrace (rounded deck prow), near the ground-floor bicycle parking; future link to block 62.
-- **Arena entrances (Level 3):** Main Entrance (NW facet, under the glass box), North Entrance (north facet), South Entrance (west facet). Ticket counter near the North Entrance; outdoor toilets near the South Entrance; coin-locker banks along the outer wall on all three facets (official floor map T14).
+- **Arena entrances (Level 3):** Main Entrance (NW facet, under the glass box), North Entrance (north facet), South Entrance (west facet). Ticket counter near the North Entrance; outdoor toilets near the South Entrance; outdoor coin lockers in rooms off "Arena Street", the deck-level walk along both flanks and round the stage end (official precinct map; earlier read as banks on the three entrance facets, which was wrong).
 - Parking P1 (self-drive, 7:00-23:00, vehicle limit 5 m x 2.3 m x 2.8 m high) is entered from the north road beside Takashima Suisaisen Park. No taxi stand, no motorcycle parking, no coach parking (CONFIRMED, FAQ). A Haneda limousine bus stop "Kアリーナ横浜・ヒルトン横浜" exists since 2023-10-01 (REPORTED, Wikipedia); exact kerb position not found — ESTIMATE: Hilton vehicle entrance on the south-west road.
 
 ### 7.3 Stairs, decks, bridges
@@ -315,7 +315,7 @@ No official drawing of queue lanes was found (gap). What is established:
 | Blue crowd barriers / black barrier racks | Standard interlocking event barriers | 2.0 x 1.1 m | Door fronts, stored along walls |
 | Direction sign post | Black pole with white-on-black finger boards ("K-Tower Yokohama", "Hilton Yokohama") and black monolith totems | 3 m; totems 2.2 x 0.6 m | Stair heads, gate thresholds |
 | Digital signage pillar | Portrait LCD totem, black housing | 2.0 x 0.8 m | Near BAYDECK and gate entries (seen as small black totems in B9) |
-| Coin-locker banks | Grey steel locker walls under the eave | 2 m high runs | Along the terrace-level wall, all three facets |
+| Coin-locker rooms | Steel lockers in rooms behind coloured doors | not published | Off Arena Street: south flank, stage end, east flank (official precinct map) |
 | Brick lift towers | Red-brown brick box, dark metal roof | 4 x 4 x 9 m | North Gate, West Gate, deck edges (3-4 units) |
 | Planters and trees | Young deciduous street trees in tree pits; conifer / eucalyptus-type specimen trees and shrubs in the north garden; planter boxes with shrubs at BAYDECK terrace | trees 4-7 m | Street trees about every 8-10 m on all surrounding sidewalks |
 | Bollards | Yellow removable posts at vehicle crossings (K10), steel hoops at Lawson door (T10) | 0.8 m | Road crossings, shop door |

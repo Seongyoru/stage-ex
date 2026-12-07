@@ -2,10 +2,11 @@
 // pattern, podium walls, supporting structure and the service yard underneath.
 import { prism, box, cylinder } from '../../core/geom.js';
 import { GLASS_BOX } from '../../core/envelope.js';
+import { ARENA_STREET, flankDir, flankPoint } from '../../core/arenaStreet.js';
 import { M, E } from './mats.js';
 import { Tris, distToRing, dist2, lbox, offsetPolyline, pointInRing, unit2, frame, place } from './kit.js';
 import {
-  ARENA_DECK_RING, COLUMNS, DECK_FL, DECK_OFF_L, DECK_S1, FACET_L, FACET_R, H, HF, HILTON, JOG_T, KTOWER, L3_WALL_RING, LIFT_N, NGATE, P, PLAZA_HOLES, PLAZA_RING, PROW, RAMP_E, RAMP_KNEE, SHOULDER_L, SHOULDER_R, SITE_RING, STEPS, WEST, Y_DECK, Y_PLAZA, facetColumnT, WALL_OFF, COL_OFF,
+  ARENA_DECK_RING, COLUMNS, DECK_FL, DECK_OFF_L, DECK_S1, FACET_L, FACET_R, H, HF, HILTON, JOG_T, KTOWER, L3_WALL_RING, LIFT_N, NGATE, P, PLAZA_HOLES, PLAZA_RING, PROW, RAMP_E, RAMP_KNEE, SITE_RING, STEPS, STREET_END_S, WEST, Y_DECK, Y_PLAZA, facetColumnT, WALL_OFF, COL_OFF,
 } from './layout.js';
 
 export const SLAB = 0.45; // structural depth of the deck slabs
@@ -162,18 +163,32 @@ export function buildDecks(bag, rails, ctx) {
     for (let i = 0; i < pts.length - 1; i++) bag.add(material, edgeWall(pts[i], pts[i + 1], y0, y1, thick, ring), level);
     if (rail) rails.run(insetPath(pts, ring, thick / 2).map((p) => [p[0], y1, p[1]]), { h: 1.1 - KERB + 0.05, level });
   };
-  // south edge: flank wall end → shoulder → line to the hotel
-  edgeBeam([lerpIn(L3_WALL_RING[9], SHOULDER_R, 0.02), SHOULDER_R, DECK_S1, H(0, -HILTON.eastBlockDepth)].map((p, i) => (i < 2 ? nudge(p, ring, 0.12) : p)));
+  // south edge: the outer edge of Arena Street runs straight on past the building to the hotel. Its
+  // white fascia and kerb continue at the same depth and width; the walk's tall screen (arena/exterior)
+  // stands on this kerb as far as station southScreenTo, the deck's own railing takes over from there.
+  {
+    const st = ARENA_STREET;
+    const sEdge = [STREET_END_S[1], DECK_S1];
+    bag.add(fascia, edgeWall(sEdge[0], sEdge[1], st.fascia.y0, Y_DECK, st.kerb.w, ring), 3);
+    bag.add(concrete, edgeWall(sEdge[0], sEdge[1], Y_DECK, Y_DECK + st.kerb.h, st.kerb.w, ring), 3);
+    const rail0 = flankPoint(1, st.flank.southScreenTo, st.flank.out - st.kerb.w / 2);
+    const rail1 = insetPath([sEdge[0], DECK_S1, H(0, -HILTON.eastBlockDepth)], ring, st.kerb.w / 2)[1];
+    rails.run([rail0, rail1].map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.1 - KERB + 0.05, level: 3 });
+    edgeBeam([DECK_S1, H(0, -HILTON.eastBlockDepth)]);
+  }
   // house-left diagonal: jog → edge outside the Arena Tent → prow → East Gate end
   const leftEdge = seq(FACET_L.at(JOG_T, DECK_OFF_L), DECK_FL);
   // (the North lift tower stands on the first 7 m of this edge)
   const afterLift = FACET_L.at(JOG_T + LIFT_N.len, DECK_OFF_L);
   edgeBeam([afterLift, ...leftEdge.slice(1, -1)]);
-  // East Gate end of the deck (perpendicular to the flank): stair head, see stairs.js
+  // East Gate end of the deck (perpendicular to the flank): stair head, see stairs.js. It stops at
+  // the outer edge of Arena Street (DECK_FL): the walk passes inside it, flush with the deck.
   bag.add(fascia, edgeWall(leftEdge[leftEdge.length - 2], DECK_FL, Y_DECK - FASCIA, Y_DECK + KERB, 0.35, ring), 3);
-  rails.run(insetPath([leftEdge[leftEdge.length - 2], DECK_FL], ring, 0.18).map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.0, level: 3 });
-  // open corner under the house-left eave prow (flank side)
-  edgeBeam([nudge(SHOULDER_L, ring, 0.12), nudge(lerpIn(L3_WALL_RING[2], SHOULDER_L, 0.02), ring, 0.12)], { rail: false });
+  // (the railing stops 6 cm short of that edge: its last post must not stand in the kerb line of the walk)
+  const egA = leftEdge[leftEdge.length - 2];
+  const egD = unit2(DECK_FL, egA);
+  const egEnd = [DECK_FL[0] + egD[0] * 0.06, DECK_FL[1] + egD[1] * 0.06];
+  rails.run(insetPath([egA, egEnd], ring, 0.18).map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.0, level: 3 });
 
   // --- retaining edges toward the lower levels ---------------------------------------------
   // north end of the Big Steps: retaining wall of the Arena Deck, from the top nosing of the
@@ -227,8 +242,19 @@ export function buildDecks(bag, rails, ctx) {
   // --- paving pattern: dark bands on the column grid ---------------------------------------
   const bands = new Tris();
   const yB = Y_DECK + 0.004;
+  const xEnd = Math.max(...COLUMNS.map(([x]) => Math.abs(x)));
   for (const [cx, cz] of COLUMNS) {
     const onCentre = Math.abs(cz - 94.76) < 0.5;
+    if (Math.abs(Math.abs(cx) - xEnd) < 0.01) {
+      // end column of each row (the charcoal wayfinding pier): here the dark band of Arena Street
+      // runs on across the deck, past the outer side of the column (photo miho_03)
+      const sg = cx > 0 ? 1 : -1;
+      const [n0, n1] = ARENA_STREET.band;
+      const o = flankPoint(sg, ARENA_STREET.flank.wallEnd - 1, (n0 + n1) / 2);
+      const along = flankDir(sg).along;
+      for (const [t0, t1] of clipLine(o, along, ring)) if (t0 < 1.5 && t1 - 0.5 > t0) strip(bands, o, along, t0, t1 - 0.5, n1 - n0, yB);
+      continue;
+    }
     const d = onCentre ? [0, 1] : cx > 0 ? FACET_R.n : FACET_L.n;
     // from the wall behind the column out to the free edge of the deck
     for (const [t0, t1] of clipLine([cx, cz], d, ring)) {
@@ -333,23 +359,6 @@ export function buildDecks(bag, rails, ctx) {
   // ============================== PODIUM, STRUCTURE, YARD ==============================
   buildPodium(bag, ctx);
   buildUnderDeck(bag, high);
-}
-
-function lerpIn(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-/** Move a point slightly into a ring (keeps edge beams clear of the neighbour's wall planes). */
-function nudge(p, ring, d) {
-  let cx = 0;
-  let cz = 0;
-  for (const q of ring) {
-    cx += q[0];
-    cz += q[1];
-  }
-  cx /= ring.length;
-  cz /= ring.length;
-  const l = Math.hypot(cx - p[0], cz - p[1]) || 1;
-  return [p[0] + ((cx - p[0]) / l) * d, p[1] + ((cz - p[1]) / l) * d];
 }
 
 function buildNorthRamp(bag, rails) {

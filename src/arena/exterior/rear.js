@@ -27,6 +27,7 @@ import {
 } from './common.js';
 import { columnsOf } from './eave.js';
 import { doorScreen } from './doors.js';
+import { ARENA_STREET } from '../../core/arenaStreet.js';
 
 const SILL_TOP = Y5 + 0.55; // 13.22 top of the ribbed sill box of the glazed band
 const HEAD = Y6 - 0.35; // 17.72 head of the glazing
@@ -39,6 +40,8 @@ const SLOT_Y = [20.9, 21.25]; // short slots below
 const ENTRANCE_A = 32.4; // North / South Entrance: distance from the shoulder along the wall line
 const ENTRANCE_W = 8.8;
 const ENTRANCE_H = 3.0;
+const STREET_CUT = ARENA_STREET.flank.recess; // 2.5: the entrance-facet wall starts this far inside the flank face
+const STREET_TOP = ARENA_STREET.forecourt.soffitY; // 11.25: the cut runs up to the soffit over the forecourt
 
 /** Wall stretches: the side facets end at the flank fin, the centre facet at the glass box. */
 function stretches() {
@@ -84,7 +87,17 @@ function wallStretch(col, st, detail) {
   if (door) wins3.push([door[0] - 8.2, door[0] - 1.4], [door[1] + 1.4, door[1] + 8.2]);
   else wins3.push([lo(S_WALL) + 3.6, hi(S_WALL) - 3.0]);
   for (const [a, b] of wins3) holes.push(rect(a, Y3 + 1.0, b, Y3 + 3.0));
-  slab(panel, F3, rect(lo(S_WALL), Y3, hi(S_WALL), Y_BAY0), { holes, t: WALL_T });
+  // At the flank end the wall is cut back for Arena Street: the walk passes between the flank wall
+  // (2.5 m behind the face of the upper volume) and the deck edge. The cut is open up to the flat
+  // soffit over the forecourt; arenaStreet.js closes the step down to the walk's own soffit with a
+  // white bulkhead, so no panel wall is left over the mouth.
+  const cut = st.tag === 'R' ? [lo(S_WALL), STREET_CUT] : st.tag === 'L' ? [DIAG_LEN - STREET_CUT, hi(S_WALL)] : null;
+  const wall3 = !cut
+    ? rect(lo(S_WALL), Y3, hi(S_WALL), Y_BAY0)
+    : st.tag === 'R'
+      ? [[cut[1], Y3], [hi(S_WALL), Y3], [hi(S_WALL), Y_BAY0], [lo(S_WALL), Y_BAY0], [lo(S_WALL), STREET_TOP], [cut[1], STREET_TOP]]
+      : [[lo(S_WALL), Y3], [cut[0], Y3], [cut[0], STREET_TOP], [hi(S_WALL), STREET_TOP], [hi(S_WALL), Y_BAY0], [lo(S_WALL), Y_BAY0]];
+  slab(panel, F3, wall3, { holes, t: WALL_T });
   const g3 = col.geo('facade.doorGlass', { level: 3, part: 'deck-level glazing' });
   const f3 = col.geo('facade.doorFrame', { level: 3, part: 'deck-level window frames' });
   for (const [a, b] of wins3) {
@@ -97,7 +110,7 @@ function wallStretch(col, st, detail) {
       obox(f3, F3, Math.max(a, u - 0.035), Math.min(b, u + 0.035), Y3 + 1.07, Y3 + 2.93, -0.22, -0.06, 'tu');
     }
   }
-  const kerbRuns = door ? [[lo(S_WALL), door[0]], [door[1], hi(S_WALL)]] : [[lo(S_WALL), hi(S_WALL)]];
+  const kerbRuns = door ? [[st.tag === 'R' ? cut[1] : lo(S_WALL), door[0]], [door[1], st.tag === 'L' ? cut[0] : hi(S_WALL)]] : [[lo(S_WALL), hi(S_WALL)]];
   for (const [a, b] of kerbRuns) obox(kerb, F3, a, b, Y3, Y3 + 0.6, 0, 0.05, 'b');
   if (door) doorScreen(col, F3, door[0], door[1], Y3, ENTRANCE_H, { bays: 4, open: [1, 2], level: 3, transom: 2.45 });
 

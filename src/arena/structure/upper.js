@@ -3,7 +3,7 @@
 import { WING_ANGLE } from '../../core/seating.js';
 import { frameC, frameW, xJ, aJ, RC0, RW0 } from './kit.js';
 import { R, Y, wallIn, A_IN, A_ZONE, A_HALL, BOX_HALF, GATE_PLAN, CIRC, standY } from './plan.js';
-import { gateDoor, room, wcEntrance, kioskShell, lockers, cubicles, vanity, hydrant, column } from './fittings.js';
+import { gateDoor, room, wcEntrance, kioskShell, lockers, cubicles, vanity, hydrant, column, facilityAnchor } from './fittings.js';
 import { signF } from './signs.js';
 
 const SIN = Math.sin(WING_ANGLE);
@@ -47,6 +47,7 @@ function level5(kit) {
     const near = CIRC.s357.wing[0];
     room(kit, W, 5, near[1] + 0.1, near[1] + 3.3, R.shaft0, R.shaft1, y5, 2.7, 'mortar', { doors: [{ side: 'q0', at: near[1] + 1.4, w: 1.0 }] });
     signF(kit, W, 5, near[1] + 2.5, R.shaft0, y5 + 1.65, 0, -1, 0.55, 0.55, { kind: 'picto', icon: 'accessible' });
+    facilityAnchor(kit, W, s < 0 ? 'wc-5-L' : 'wc-5-R', 5, near[1] + 1.4, R.shaft0, y5, 0, -1, [3.2, 3]);
 
     // centre block band between the stand and the concourse
     const lobbyP = [gI.p, gO.p, 29.0];
@@ -215,6 +216,7 @@ function level7(kit) {
     kit.prism(W, [[aJ(R7_FLAT), R7_FLAT], [A_IN, R7_FLAT], [A_IN, R.shaft1 + 0.2], [aJ(R.shaft1 + 0.2), R.shaft1 + 0.2]], c7, c7 + 0.12, 'soffit', 7);
     kit.prism(C, [[0, R7_FLAT], [xJ(R7_FLAT), R7_FLAT], [xJ(R.shaft1 + 0.2), R.shaft1 + 0.2], [0, R.shaft1 + 0.2]], c7, c7 + 0.12, 'soffit', 7);
     wcEntrance(kit, W, 7, { p: (wcP[0] + wcP[1]) / 2, q: rf, into: -1, y: y7, t: 0.3, icon: 'women', caption: '8' });
+    facilityAnchor(kit, W, s < 0 ? 'wc-7w-L' : 'wc-7w-R', 7, (wcP[0] + wcP[1]) / 2, rf + 0.15, y7, 0, 1, [2.8, 4]);
     kit.box(W, wcP[0] + 0.1, wcP[1] - 0.1, rB0 + 0.2, rB0 + 0.24, y7, y7 + 2.4, 'wcWall', 7);
     cubicles(kit, W, 7, { from: wcP[0] + 0.2, to: wcP[0] + 7.56, at: rB0 + 0.24, face: 1, y: y7, n: 8 });
     wing.forEach((g, i) => {
@@ -250,6 +252,7 @@ function level7(kit) {
     gateDoor(kit, C, 7, { p: pJ1, q: rf, axis: 'p', face: 1, y: y7, id: gJ.id, t: 0.3, board: 0, wallH: hall });
     signF(kit, C, 7, gO.p + 4.3, rf + 0.15, y7 + 1.75, 0, 1, 1.05, 2.4, { kind: 'level', level: 7, here: true, lines: [s < 0 ? '<- 701-706' : '707-712 ->'] });
     wcEntrance(kit, C, 7, { p: (menP[0] + menP[1]) / 2, q: rf, into: -1, y: y7, t: 0.3, icon: 'men', caption: '4' });
+    facilityAnchor(kit, C, s < 0 ? 'wc-7m-L' : 'wc-7m-R', 7, (menP[0] + menP[1]) / 2, rf + 0.15, y7, 0, 1, [2.2, -3.6]);
     kit.box(C, menP[0] + 0.1, menP[1] - 0.1, rB0 + 0.2, rB0 + 0.24, y7, y7 + 2.4, 'wcWall', 7);
     cubicles(kit, C, 7, { from: menP[0] + 0.2, to: menP[0] + 3.9, at: rB0 + 0.24, face: 1, y: y7, n: 4 });
     vanity(kit, C, 7, { axis: 'q', from: rB0 + 2.0, to: rf - 3.2, at: menP[1] - 0.12, face: -1, y: y7 });
@@ -266,7 +269,7 @@ function level7(kit) {
     for (let a = -8.6; a <= 30; a += 2.4) kit.box(W, a - 0.02, a + 0.02, rc - 0.2, rc - 0.16, y7, y7 + 1.02, 'steelBlack', 7);
     // far end: blue end wall with the kiosk 7A / 7C
     kit.box(W, A_IN - 0.06, A_IN, 110.4, wallIn(y7), y7, c7, 'blue', 7);
-    kioskShell(kit, W, 7, { id: s < 0 ? '7A' : '7C', p: A_IN - 2.75, q: 116.4, axis: 'q', into: 1, y: y7, w: 7.6, top: y7 + 3.3 });
+    kioskShell(kit, W, 7, { id: s < 0 ? '7A' : '7C', p: A_IN - 2.75, q: 116.4, axis: 'q', into: 1, y: y7, w: 7.6, top: y7 + 3.3, stand: [3.0, 3.2] });
 
     // --- forward side corridor in the flank zone: toilets (19 / 6), lockers 7A / 7B --------------
     const rEnd = 49.5; // the public corridor stops short of the recessed opening of the flank facade
@@ -285,13 +288,15 @@ function level7(kit) {
     cubicles(kit, W, 7, { axis: 'q', from: 67.8, to: 75.8, at: A_ZONE + 0.16, face: 1, y: y7, depth: 1.3 });
     cubicles(kit, W, 7, { axis: 'q', from: 52.3, to: 58.0, at: A_ZONE + 0.16, face: 1, y: y7, depth: 1.3, n: 6 });
     signF(kit, W, 7, aP + 0.08, 56.3, y7 + 1.65, 1, 0, 0.62, 0.86, { kind: 'picto', icon: 'men', caption: '6' });
+    facilityAnchor(kit, W, s < 0 ? 'wc-7f-L' : 'wc-7f-R', 7, aP + 0.08, 60.5, y7, 1, 0, [1.0, 5]);
     kit.box(W, (A_ZONE + A_IN) / 2 - 0.5, (A_ZONE + A_IN) / 2 + 0.5, rEnd + 0.1, rEnd + 0.16, y7, y7 + 2.1, 'door', 7); // staff door to the service zone and lift
     lockers(kit, W, 7, { axis: 'q', from: 78.5, to: 96.5, at: A_ZONE + 0.12, face: 1, y: y7 });
     kit.box(W, A_ZONE + 0.1, A_ZONE + 0.13, 78.2, 96.8, y7 + 1.86, ceil, 'lockerWall', 7);
     signF(kit, W, 7, A_ZONE + 0.14, 87.5, y7 + 2.3, 1, 0, 0.9, 0.55, { kind: 'picto', icon: 'locker', caption: s < 0 ? '7A' : '7B' });
+    facilityAnchor(kit, W, s < 0 ? 'locker-7A' : 'locker-7B', 7, A_ZONE + 0.57, 87.5, y7, 1, 0, [2.4, 8]);
   }
   // kiosk 7B on the axis, facing Arena Bar 7
-  kioskShell(kit, frameC(1), 7, { id: '7B', p: 0, q: rf - 0.15, into: -1, y: y7, w: 8.5, depth: 2.4, top: y7 + 3.3 });
+  kioskShell(kit, frameC(1), 7, { id: '7B', p: 0, q: rf - 0.15, into: -1, y: y7, w: 8.5, depth: 2.4, top: y7 + 3.3, stand: [4, 3] });
 }
 
 // --- stand soffits ------------------------------------------------------------------------------------

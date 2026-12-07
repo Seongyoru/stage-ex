@@ -9,6 +9,8 @@ import {
   SIDE_T,
   REAR_T,
   POCHE_D,
+  POCHE_D_STREET,
+  STREET_Y,
   STAND_S,
   STAND_LINE,
   SIDE_END,
@@ -212,19 +214,23 @@ export function buildWalls(B, { ends }) {
     // start where the level is still under the wall top
     let sA = 0;
     if (wallTop(0) < LEVEL_Y[lv] + 0.3) sA = ((LEVEL_Y[lv] + 0.3 - wallTop(0)) / (wallTop(SIDE_END) - wallTop(0))) * SIDE_END;
+    // LEVEL 3 and LEVEL 4 lie in the storey of Arena Street: the outer part of the wall zone is the
+    // open walk there, so the fill ends at the back of the walk's wall (it used to hang under the
+    // walk's soffit as a dark slab)
+    const dOut = y1 > STREET_Y[0] && y0 < STREET_Y[1] ? POCHE_D_STREET : POCHE_D;
     const m = new Mesher();
     const piece = (a, b) => {
       const a1 = Math.max(a, sA);
       const b1 = Math.min(b, sB);
       if (b1 - a1 < 0.05) return;
       // around the lift shaft; the zone starts on the line of the back of the rear wall
-      const first = (b2) => (a1 > 0 ? m.box(a1, b2, y0, y1, POCHE_D, -SIDE_T) : m.run(ZONE_S0, b2, POCHE_D, -SIDE_T, y0, y1, ZONE_K));
+      const first = (b2) => (a1 > 0 ? m.box(a1, b2, y0, y1, dOut, -SIDE_T) : m.run(ZONE_S0, b2, dOut, -SIDE_T, y0, y1, ZONE_K));
       if (b1 <= liftHole.s0 || a1 >= liftHole.s1) first(b1);
       else {
         if (a1 < liftHole.s0) first(liftHole.s0);
-        if (b1 > liftHole.s1) m.box(liftHole.s1, b1, y0, y1, POCHE_D, -SIDE_T);
+        if (b1 > liftHole.s1) m.box(liftHole.s1, b1, y0, y1, dOut, -SIDE_T);
         m.box(Math.max(a1, liftHole.s0), Math.min(b1, liftHole.s1), y0, y1, liftHole.dIn, -SIDE_T);
-        m.box(Math.max(a1, liftHole.s0), Math.min(b1, liftHole.s1), y0, y1, POCHE_D, liftHole.dOut);
+        if (dOut < liftHole.dOut) m.box(Math.max(a1, liftHole.s0), Math.min(b1, liftHole.s1), y0, y1, dOut, liftHole.dOut);
       }
     };
     if (lv === 2) {

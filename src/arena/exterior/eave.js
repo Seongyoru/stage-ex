@@ -24,6 +24,7 @@ import {
   mul,
 } from './common.js';
 import { STAND_EXTENT } from '../../core/envelope.js';
+import { ARENA_STREET } from '../../core/arenaStreet.js';
 
 const COVE_N = 14;
 const RIM_END = 7.2; // along a side facet: the raised roof starts this far from the flank plane
@@ -243,13 +244,20 @@ function columns(col, detail) {
   for (const fc of FACETS) {
     const E3 = [fc.E[0], 0, fc.E[1]];
     const N3 = [fc.N[0], 0, fc.N[1]];
+    // The last column of each side facet (the one next to the flank) is the wayfinding pier of
+    // Arena Street: arenaStreet.js cases it in charcoal from its base to the forecourt soffit.
+    const xPier = fc.sg === 0 ? Infinity : Math.max(...columnsOf(fc).map((a) => Math.abs(fc.pa(a, S_COL, 0)[0]))) - 0.01;
     for (const a of columnsOf(fc)) {
       const p = fc.pa(a, S_COL, 0);
       const F = frame(p, E3, N3);
+      const cased = Math.abs(p[0]) > xPier;
       obox(conc, F, -HALF, HALF, 0, COLUMN_TOP, -HALF, HALF, 'u');
-      // plinth with a shadow reveal at the deck
-      obox(conc, F, -HALF - 0.05, HALF + 0.05, Y3, Y3 + 0.5, -HALF - 0.05, HALF + 0.05, 'u');
-      obox(line, F, -HALF - 0.004, HALF + 0.004, Y3 + 0.5, Y3 + 0.53, -HALF - 0.004, HALF + 0.004, 'tu');
+      // plinth with a shadow reveal at the deck (the cased pier has none: photo miho_03 shows
+      // its charcoal casing running down to the paving)
+      if (!cased) {
+        obox(conc, F, -HALF - 0.05, HALF + 0.05, Y3, Y3 + 0.5, -HALF - 0.05, HALF + 0.05, 'u');
+        obox(line, F, -HALF - 0.004, HALF + 0.004, Y3 + 0.5, Y3 + 0.53, -HALF - 0.004, HALF + 0.004, 'tu');
+      }
       if (detail) for (let y = Y3 + 0.5 + 1.8; y < 34; y += 1.8) obox(line, F, -HALF - 0.004, HALF + 0.004, y - 0.008, y + 0.008, -HALF - 0.004, HALF + 0.004, 'tu');
       // narrow up-lights at the column head (four sides) and their night wash on the shaft
       const yLamp = 30.9;
@@ -268,6 +276,12 @@ function columns(col, detail) {
         [26, 0.3],
         [COLUMN_TOP - 2.5, 1.0],
       ];
+      if (cased) {
+        // no wash on the charcoal casing (it lay 36 mm in front of the casing and its lettering
+        // and turned the pier sand-coloured at night): the wash starts above the forecourt soffit
+        const yC = ARENA_STREET.forecourt.soffitY;
+        lv[0] = [yC, lerp(lv[0][1], lv[1][1], (yC - lv[0][0]) / (lv[1][0] - lv[0][0]))];
+      }
       const e = HALF + 0.05;
       const faces = [
         [[-HALF, e], [HALF, e], N3],

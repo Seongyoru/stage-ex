@@ -41,7 +41,6 @@ const TABLE = {
   'precinct.redSteel': { color: '#D7262B', roughness: 0.4, metalness: 0.3, tile: 1.0 },
   'precinct.lampPole': { color: '#2E3032', roughness: 0.45, metalness: 0.5, tile: 1.0 },
   'precinct.banner': { color: '#1B2A6B', roughness: 0.9, metalness: 0, tile: 1.5, side: THREE.DoubleSide },
-  'precinct.locker': { color: '#C8201E', roughness: 0.5, metalness: 0.5, tile: 0.9 },
   'precinct.totem': { color: '#151618', roughness: 0.35, metalness: 0.4, tile: 1.0 },
   'precinct.bench': { color: '#8A6A48', roughness: 0.7, metalness: 0, tile: 1.8 },
   'precinct.bollard': { color: '#9A9EA2', roughness: 0.35, metalness: 0.8, tile: 0.5 },

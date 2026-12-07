@@ -10,6 +10,7 @@ import { tr } from './app/i18n.js';
 //   window.__failed  true on a fatal error
 //   window.__app     the App instance (store, goView(id), sit(seat), setMode(mode), set({…}))
 import { App } from './app/app.js';
+import { K_ARENA_FACILITIES } from './data/k-arena-facilities.js';
 
 const loading = document.getElementById('loading');
 
@@ -41,6 +42,7 @@ async function main() {
     uiRoot: document.getElementById('ui'),
     labelRoot: document.getElementById('labels'),
     loading,
+    facilities: K_ARENA_FACILITIES,
   });
   window.__app = app;
   await app.start();

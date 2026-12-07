@@ -11,6 +11,7 @@
 import { LEVEL_Y, Z, hallHalfWidth, FLANK_DIR, FLANK_NORMAL, trussBottomY, STAND_EXTENT } from '../../core/envelope.js';
 import { FACETS, PARTS, TREAD_FRONT, GATES, worldToUV, rowElevation } from '../../core/seating.js';
 import { SPEC } from '../../core/spec.js';
+import { ARENA_STREET } from '../../core/arenaStreet.js';
 
 // --- frames -------------------------------------------------------------------------------------
 export const HALF_REAR = hallHalfWidth(Z.stageRearWall); // 26.58: half of the 53.2 m rear wall face
@@ -40,6 +41,13 @@ export const SIDE_T = 0.54;
 export const REAR_T = 0.45;
 /** The poche (flank service zone) between the hall side wall and the outer flank wall: 5.19 m. */
 export const POCHE_D = -(SPEC.hall.sideWalls.wallZoneThickness_m - 0.5); // my fill stops 0.5 m short of the outer face
+/**
+ * In the storey of Arena Street (core/arenaStreet.js) the wall zone is narrower: the public walk
+ * takes its outer part, and the fill stops at the back of the walk's wall. Height range of that
+ * storey: from the underside of the walk's slab to its soffit.
+ */
+export const POCHE_D_STREET = -(SPEC.hall.sideWalls.wallZoneThickness_m - ARENA_STREET.flank.recess - ARENA_STREET.wallT); // -2.44
+export const STREET_Y = Object.freeze([ARENA_STREET.y - ARENA_STREET.fascia.slab, ARENA_STREET.soffitY]); // 6.92 … 10.3
 
 // --- stations along a side wall ---------------------------------------------------------------------
 const VDIR = FACETS.RW.v;

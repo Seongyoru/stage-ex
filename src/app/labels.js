@@ -228,6 +228,8 @@ export class Labels {
     this.occluder = null;
     /** Section plane (THREE.Plane) while a cut is active: labels on the removed side are hidden. */
     this.clipPlane = null;
+    /** Screen boxes [x0, y0, x1, y1] the labels must keep clear of (the facility markers). */
+    this.obstacles = null;
     this.context = { inside: 0, cut: false, level: null, mode: 'explore', layers: {} };
   }
 
@@ -330,7 +332,7 @@ export class Labels {
       }
     }
     cand.sort((a, b) => b.it.def.prio - a.it.def.prio || a.dist - b.dist);
-    const placed = [];
+    const placed = this.obstacles ? this.obstacles.slice() : [];
     let count = 0;
     // labels of things inside the building are hidden when walls or floors are in the way
     const occluder = !opened ? this.occluder : null;

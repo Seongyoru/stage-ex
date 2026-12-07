@@ -3750,7 +3750,7 @@ export const SPEC = {
      "zTop_m": 7.27
     },
     {
-     "name": "3F entrance storey at the wall line: flat light-grey metal panels on a concrete kerb, black-framed glass door bays (North / South Entrance), glazed stretches, outdoor locker banks along the wall, dark soffit above",
+     "name": "3F entrance storey at the wall line: flat light-grey metal panels on a concrete kerb, black-framed glass door bays (North / South Entrance), glazed stretches, dark soffit above",
      "zBottom_m": 7.27,
      "zTop_m": 12.67
     },
@@ -5431,8 +5431,8 @@ export const SPEC = {
     2
    ],
    "count": 300,
-   "where": "along the deck-level wall on all three rear facets (\"Arena Street\")",
-   "look": "bright red steel lockers",
+   "where": "in locker rooms entered from \"Arena Street\", the deck-level walk along both flanks and round the stage end (three groups: east flank, stage end, south flank); none on the walk itself and none on the three rear facets",
+   "look": "painted steel lockers in the colour of their room's door, columns of four medium doors over one large",
    "suggestedSource": "procedural"
   },
   {

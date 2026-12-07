@@ -189,13 +189,20 @@ function escalators(kit) {
 function lifts(kit) {
   const top = { wing: Y[8] - 0.3, flank: Y[8] + 2.0 };
   const served = { wing: [1, 2, 3, 5, 6, 7], flank: [1, 3, 5, 6, 7] };
-  for (const l of liftShafts()) liftCore(kit, l.f, l.p0, l.p1, l.q0, l.q1, top[l.kind], served[l.kind], l.kind);
+  for (const l of liftShafts()) {
+    const o = l.kind === 'flank' ? { blind: CIRC.liftFlank.blind, doorW: CIRC.liftFlank.doorW } : {};
+    liftCore(kit, l.f, l.p0, l.p1, l.q0, l.q1, top[l.kind], served[l.kind], l.kind, o);
+  }
   // backstage lift (goods / artists), doors toward the corridor (+z)
   const lb = CIRC.liftBackstage;
   liftCore(kit, frameX(1), lb.x[0], lb.x[1], lb.z[0], lb.z[1], Y[9] + 2.2, [1, ...BS.levels], 'backstage');
 }
 
-function liftCore(kit, f, p0, p1, q0, q1, yTop, levels, kind) {
+/**
+ * `blind` = levels the shaft passes without a landing door (the flank lift on LEVEL 3, where the
+ * locker rooms of Arena Street have taken the service zone); `doorW` = clear width of the doors.
+ */
+function liftCore(kit, f, p0, p1, q0, q1, yTop, levels, kind, { blind = [], doorW = 1.2 } = {}) {
   const ys = levels.map((lv) => (lv === 1 ? 0.02 : LEVEL_Y[lv]));
   levels.forEach((lv, i) => {
     const yb = ys[i];
@@ -203,22 +210,25 @@ function liftCore(kit, f, p0, p1, q0, q1, yTop, levels, kind) {
     const m = kind === 'wing' ? wallMat(lv <= 2 ? 1 : lv) : 'concreteCore';
     // on LEVEL 7 the wing lifts open toward the concourse outside the block band
     const front = (kind === 'wing' && lv === 7) || kind !== 'wing' ? 'q1' : 'q0';
-    const door = { at: (p1 - p0) / 2, w: 1.2, h: 2.15 };
-    kit.wall(f, p0, q0 + 0.1, p1, q0 + 0.1, yb, yt, 0.2, m, lv, front === 'q0' ? [door] : []);
-    kit.wall(f, p0, q1 - 0.1, p1, q1 - 0.1, yb, yt, 0.2, m, lv, front === 'q1' ? [door] : []);
+    const stop = !blind.includes(lv);
+    const door = { at: (p1 - p0) / 2, w: doorW, h: 2.15 };
+    kit.wall(f, p0, q0 + 0.1, p1, q0 + 0.1, yb, yt, 0.2, m, lv, stop && front === 'q0' ? [door] : []);
+    kit.wall(f, p0, q1 - 0.1, p1, q1 - 0.1, yb, yt, 0.2, m, lv, stop && front === 'q1' ? [door] : []);
     kit.wall(f, p0 + 0.1, q0 + 0.2, p0 + 0.1, q1 - 0.2, yb, yt, 0.2, m, lv);
     kit.wall(f, p1 - 0.1, q0 + 0.2, p1 - 0.1, q1 - 0.2, yb, yt, 0.2, m, lv);
+    if (!stop) return;
     const qd = front === 'q0' ? q0 + 0.1 : q1 - 0.1;
     const dq = front === 'q0' ? -1 : 1;
     const pc = (p0 + p1) / 2;
+    const hw = doorW / 2;
     // stainless frame, two door panels, call button and indicator
-    kit.box(f, pc - 0.68, pc - 0.6, qd - 0.12, qd + 0.12, yb, yb + 2.23, 'liftDoor', lv);
-    kit.box(f, pc + 0.6, pc + 0.68, qd - 0.12, qd + 0.12, yb, yb + 2.23, 'liftDoor', lv);
-    kit.box(f, pc - 0.68, pc + 0.68, qd - 0.12, qd + 0.12, yb + 2.15, yb + 2.23, 'liftDoor', lv);
-    kit.box(f, pc - 0.6, pc - 0.004, qd - 0.02, qd + 0.02, yb, yb + 2.15, 'liftDoor', lv);
-    kit.box(f, pc + 0.004, pc + 0.6, qd - 0.02, qd + 0.02, yb, yb + 2.15, 'liftDoor', lv);
-    kit.box(f, pc + 0.86, pc + 0.94, qd + dq * 0.1, qd + dq * 0.115, yb + 1.0, yb + 1.25, 'liftDoor', lv);
-    kit.box(f, pc + 0.88, pc + 0.92, qd + dq * 0.115, qd + dq * 0.12, yb + 1.14, yb + 1.18, 'liftCall', lv);
+    kit.box(f, pc - hw - 0.08, pc - hw, qd - 0.12, qd + 0.12, yb, yb + 2.23, 'liftDoor', lv);
+    kit.box(f, pc + hw, pc + hw + 0.08, qd - 0.12, qd + 0.12, yb, yb + 2.23, 'liftDoor', lv);
+    kit.box(f, pc - hw - 0.08, pc + hw + 0.08, qd - 0.12, qd + 0.12, yb + 2.15, yb + 2.23, 'liftDoor', lv);
+    kit.box(f, pc - hw, pc - 0.004, qd - 0.02, qd + 0.02, yb, yb + 2.15, 'liftDoor', lv);
+    kit.box(f, pc + 0.004, pc + hw, qd - 0.02, qd + 0.02, yb, yb + 2.15, 'liftDoor', lv);
+    kit.box(f, pc + hw + 0.26, pc + hw + 0.34, qd + dq * 0.1, qd + dq * 0.115, yb + 1.0, yb + 1.25, 'liftDoor', lv);
+    kit.box(f, pc + hw + 0.28, pc + hw + 0.32, qd + dq * 0.115, qd + dq * 0.12, yb + 1.14, yb + 1.18, 'liftCall', lv);
     kit.box(f, pc - 0.15, pc + 0.15, qd + dq * 0.1, qd + dq * 0.115, yb + 2.3, yb + 2.4, 'liftCall', lv);
     if (kind === 'wing' && lv !== 2) signF(kit, f, lv, pc - 1.05, qd + dq * 0.1, yb + 1.7, 0, dq, 0.5, 0.5, { kind: 'picto', icon: 'lift' });
   });
