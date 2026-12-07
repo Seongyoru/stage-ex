@@ -105,6 +105,7 @@ export class Walker {
     this._box = new THREE.Box3();
     this._tri = new THREE.Vector3();
     this._cap = new THREE.Vector3();
+    this._nrm = new THREE.Vector3();
     this._ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
@@ -222,8 +223,8 @@ export class Walker {
     box.min.addScalar(-RADIUS);
     box.max.addScalar(RADIUS);
     const sx = seg.start.x;
-    const sy = seg.start.y;
     const sz = seg.start.z;
+    let down = 0;
     this.collider.bvh.shapecast({
       intersectsBounds: (b) => b.intersectsBox(box),
       intersectsTriangle: (tri) => {
@@ -231,19 +232,24 @@ export class Walker {
         if (d < RADIUS) {
           const depth = RADIUS - d;
           const dir = this._cap.sub(this._tri).normalize();
+          // only a surface overhead counts as a push downward (see below)
+          if (dir.y < 0 && Math.abs(tri.getNormal(this._nrm).y) > 0.5) down += dir.y * depth;
           seg.start.addScaledVector(dir, depth);
           seg.end.addScaledVector(dir, depth);
         }
       },
     });
     const dx = seg.start.x - sx;
-    const dy = seg.start.y - sy;
     const dz = seg.start.z - sz;
     this.pos.x += dx;
     this.pos.z += dz;
-    // a ceiling pushes down; never let wall contacts lift the walker
-    if (dy < 0) {
-      this.pos.y += dy;
+    // A ceiling pushes down; wall contacts neither lift nor lower the walker. (A wall is two
+    // triangles: next to their shared diagonal the nearest point of the other triangle lies on
+    // that diagonal, above the capsule, and its push pointed down the wall. That used to sink
+    // the feet by up to 9 cm in a run. So a push counts as downward only from a surface that is
+    // itself closer to level than to upright.)
+    if (down < 0) {
+      this.pos.y += down;
       if (this.vy > 0) this.vy = 0;
     }
   }
