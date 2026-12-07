@@ -27,6 +27,8 @@ import { SPEC } from '../../core/spec.js';
 import {
   Z,
   LEVEL_Y,
+  ROOF_OUTLINE,
+  outerHalfWidth,
   hallHalfWidth,
   roofY,
   trussBottomY,
@@ -150,6 +152,49 @@ export const SHOULDER_Z = (() => {
 })();
 export function insideHall(x, z, margin = 0) {
   return z >= STAGE_CLOSURE_Z + margin && z <= REAR_CLOSURE_Z - margin && Math.abs(x) <= hallW(z) - margin;
+}
+
+// --- shell of arena/exterior over the hall -----------------------------------------------
+// The raised roof is narrower than the hall at truss level: its edge (PLATEAU LOD2 key points,
+// RR1 → RR2 in exterior/common.js) runs 0.6–1.2 m inside the line of the hall side walls, and a
+// steep mid-grey skirt falls from that edge to the perimeter band behind the flank parapets,
+// 1.2 m further out (exterior/roof.js). Nothing of this module may show outside that shell:
+// lidY(x, z) is the highest level available at a plan point. It keeps LID_CLEAR (horizontal)
+// inside the skirt face, whose lining is 0.3 m thick, and stays under the band beyond its foot.
+const LID_EDGE = Object.freeze({ x: 22.3, z: Z.raisedRoofStart, slope: (81.0 - 22.3) / (66.8 - Z.raisedRoofStart) });
+const SKIRT_RUN = 1.2 * Math.hypot(1, LID_EDGE.slope); // plan run of the skirt measured along x: 1.44 m
+const LID_CLEAR = 0.7;
+const BAND_CLEAR = 0.45; // below the top of the perimeter band (its underside lies at −0.4)
+const FW = SPEC.facade.flankWalls;
+const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+
+/** Half width of the raised roof at station z (its flank edge; the roof module ends on the rear diagonals before it turns). */
+export function lidEdge(z) {
+  return LID_EDGE.x + LID_EDGE.slope * (z - LID_EDGE.z);
+}
+/** Top of the perimeter band behind the flank parapets: parapet − 0.5 m (same model as bandY in exterior/roof.js). */
+function bandY(x, z) {
+  const [sc, sh] = ROOF_OUTLINE;
+  const k = clamp01((z - sc[1]) / (sh[1] - sc[1]));
+  const w = clamp01((x / Math.max(outerHalfWidth(Math.min(Math.max(z, sc[1]), sh[1])), 1) + 1) / 2);
+  const left = FW.northEastParapetAtStageEnd_m + (FW.northEastParapetAtRearCorner_m - FW.northEastParapetAtStageEnd_m) * k;
+  const right = FW.southParapetAtStageEnd_m + (FW.southParapetAtRearCorner_m - FW.southParapetAtStageEnd_m) * k;
+  return left + (right - left) * w - 0.5;
+}
+/** Roof-edge level and skirt-foot level of side sg at station z. */
+function skirt(z, sg) {
+  const edge = lidEdge(z);
+  return { edge, top: roofY(edge, z), foot: bandY(sg * (edge + SKIRT_RUN), z) };
+}
+/** Highest level that geometry of this module may reach at plan point (x, z) on the flank side of the roof lid. */
+export function lidY(x, z) {
+  const { edge, top, foot } = skirt(z, x < 0 ? -1 : 1);
+  return Math.max(top - ((Math.abs(x) - edge + LID_CLEAR) / SKIRT_RUN) * (top - foot), foot - BAND_CLEAR);
+}
+/** Half width at which the limit plane parallel to the skirt of side sg (±1) passes level y at station z. */
+export function lidPlaneX(z, y, sg) {
+  const { edge, top, foot } = skirt(z, sg);
+  return edge - LID_CLEAR + (SKIRT_RUN * (top - y)) / (top - foot);
 }
 
 /** Half width of the roof crown (replicates the crown term of envelope.roofY; used only for break lines). */

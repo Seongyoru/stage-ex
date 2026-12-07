@@ -2,7 +2,7 @@
 // foil-wrapped ducts, pipe runs, cable trays and the linear LED tubes (warm orange on
 // LEVEL 3 / 5, white on LEVEL 1 / 4, cool blue on LEVEL 7). Fact sheet §8 and §9.2.
 import { frameC, frameW, xJ, aJ } from './kit.js';
-import { R, Y, wallIn, A_IN, A_ZONE, GRID_X, GRID_A, ROW_A, ROW_B, ROW_C, ROW_D, BOX_Z, RC0, CIRC, standY } from './plan.js';
+import { R, Y, wallIn, A_IN, A_ZONE, GRID_X, GRID_A, ROW_A, ROW_B, ROW_C, ROW_D, GLASS_BOX, RC0, CIRC, standY } from './plan.js';
 import { column } from './fittings.js';
 import { signF } from './signs.js';
 
@@ -110,7 +110,9 @@ function ceilings(kit) {
 
     // ---------------- LEVEL 3: main foyer (centre) -----------------------------------------------------
     {
-      const zBox = BOX_Z + RC0;
+      // the ceiling runs stop at the inner face of the Main Entrance wall (arena/exterior: door screens and
+      // the dark transom with the "K-Arena" sign stand at z = 94.33-94.53), not at the glass face of the box above
+      const zBox = GLASS_BOX.doorZ - 0.25 + RC0;
       // charcoal bulkheads: transverse on the two column rows, longitudinal on the column lines
       kit.box(C, 0, 22.02, ROW_C - 0.66, ROW_C + 0.66, c3 - 0.85, c3, 'bulkhead', 3);
       kit.box(C, 0, 22.02, ROW_B - 0.66, ROW_B + 0.66, c3 - 0.85, c3, 'bulkhead', 3);
@@ -175,7 +177,8 @@ function ceilings(kit) {
       const q = 98.6;
       ledRow(kit, W, 4, aJ(q) + 1.0, 30.5, q, 12.2 - 0.07, 'ledWhite', 'p', 2.4, 1.6);
       ledRow(kit, C, 4, 13.5, xJ(q) - 0.5, 98.0, 12.2 - 0.07, 'ledWhite', 'p', 2.4, 1.6);
-      ledRow(kit, C, 4, 99.9, R.l4Edge - 0.6, 27.6 - 4.2, Y[5] - 0.35 - 0.07, 'ledWhite', 'q', 2.4, 1.2);
+      // (bay E: one luminaire in front of the 4-5 stair; a second one would hang in the flight, whose opening starts at s45.r0)
+      ledRow(kit, C, 4, 99.9, CIRC.s45.r0 + 0.2, 27.6 - 4.2, Y[5] - 0.35 - 0.07, 'ledWhite', 'q', 2.4, 1.2);
     }
 
     // ---------------- LEVEL 5: concourse (wings and centre) ---------------------------------------------

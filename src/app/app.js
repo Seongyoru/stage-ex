@@ -1063,7 +1063,8 @@ export class App {
     }
 
     this.gfx.render(this.scene, this.camera);
-    this.gfx.adapt(dt);
+    // idle-throttled frames and the frames drawn while loading do not measure the render cost
+    this.gfx.adapt(dt, !busy || !this.ready);
     this.frameMs = this.frameMs ? this.frameMs * 0.9 + dt * 100 : dt * 1000;
 
     this.frameCount++;

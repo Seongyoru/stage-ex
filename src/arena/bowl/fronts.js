@@ -2,7 +2,7 @@
 // nozzle band and the geometry of the ribbon display.
 import * as THREE from 'three';
 import { LEVEL_Y } from '../../core/envelope.js';
-import { P, fbox, tube, disc } from './soup.js';
+import { P, toFrame, fbox, swall, tube, disc } from './soup.js';
 
 /** Row of posts with a top rail along the line v = const of a frame. */
 function railRun(bk, F, ua, ub, v, yBase, yRail, r, postR, pitch = 1.5) {
@@ -13,6 +13,40 @@ function railRun(bk, F, ua, ub, v, yBase, yRail, r, postR, pitch = 1.5) {
     const u = ua + 0.08 + ((ub - ua - 0.16) * i) / n;
     tube(bk, P(F, u, yBase, v), P(F, u, yRail, v), postR, 5);
   }
+}
+
+/** Where the sight lines of the seats of a row to a performer at the centre of the stage cross the line v (sorted u). */
+function sightCrossings(F, row, v) {
+  const [ut, vt] = toFrame(F, 0, -4);
+  const k = (v - row.v) / (vt - row.v);
+  const xs = [];
+  for (const s of row.segs) {
+    const n = s.last - s.first + 1;
+    for (let i = 0; i < n; i++) {
+      const u = s.u0 + ((s.u1 - s.u0) * (i + 0.5)) / n;
+      xs.push(u + (ut - u) * k);
+    }
+  }
+  return xs.sort((p, q) => p - q);
+}
+
+/**
+ * Rail on an upstand that the row behind it looks over: as railRun, but every post stands midway
+ * between the sight lines of two neighbouring seats of that row (row line row.v, seat runs
+ * row.segs) to a performer at the centre of the stage, so that no seat has a post in that line.
+ */
+function sightRailRun(bk, F, ua, ub, v, yBase, yRail, r, postR, row, pitch = 1.5) {
+  tube(bk, P(F, ua, yRail, v), P(F, ub, yRail, v), r, 6);
+  const xs = sightCrossings(F, row, v); // where the sight lines cross the rail
+  const mids = [];
+  for (let i = 0; i + 1 < xs.length; i++) if (xs[i + 1] - xs[i] < 0.7) mids.push((xs[i] + xs[i + 1]) / 2);
+  // end posts 0.08 m inside the ends, unless a sight line passes there
+  const free = (u, alt) => (alt !== undefined && xs.some((x) => Math.abs(x - u) < 0.1) ? alt : u);
+  const end = free(ub - 0.08, mids[mids.length - 1]);
+  const us = [free(ua + 0.08, mids[0])];
+  for (const m of mids) if (m - us[us.length - 1] > pitch - 0.25 && end - m > 0.6) us.push(m);
+  us.push(end);
+  for (const u of us) tube(bk, P(F, u, yBase, v), P(F, u, yRail, v), postR, 5);
 }
 
 /**
@@ -63,6 +97,9 @@ export function buildFrontL5(soup, M, S) {
  * Upper Stand fronts. Wings: cream parapet behind a dark fascia with a row of round air
  * nozzles. Centre: the two front rows project in front of the wings; their fascia carries
  * the ribbon display (returned as { u0, u1, v, y0, y1 } in the centre facet frame).
+ * As on the Middle Stand the guard is a solid upstand of 0.85 m with a tube rail at 1.1 m
+ * (official seat-view photos of LEVEL 7: concrete wall, separate rail above it, "no standing
+ * in the front rows"): a seated spectator of the first row sees the stage over the wall.
  */
 export function buildFrontL7(soup, M, T7) {
   const level = 7;
@@ -74,6 +111,8 @@ export function buildFrontL7(soup, M, T7) {
   const bkH = soup.get(M.handrail, { level, group: 'guards' });
   const T = 0.2;
   const CL = 0.08; // cladding thickness
+  const H = 0.85; // solid upstand above the floor of the first row
+  const RAIL = 1.1; // tube rail above that floor (the whole guard)
   const half = C.projHalf;
 
   const nozzles = (F, ua, ub, v, y) => {
@@ -84,16 +123,25 @@ export function buildFrontL7(soup, M, T7) {
       disc(bkN, P(F, u, y, v - 0.012), [-F.vx, 0, -F.vz], 0.21, 14);
     }
   };
-  const aisleGuards = (S, F, vF, yTop) => {
-    // black guard frames on the parapet at the foot of every aisle
+  const aisleGuards = (S, F, vF, yWall, yTop) => {
+    // black guard frames on the parapet at the foot of every aisle (bars 0.19 and 0.38 m above the
+    // rail): the end posts stand on the rail, in front of the seats beside the aisle, and only the
+    // middle post comes down to the upstand
+    // (the second row looks between the rail and the lower bar: an end post that would stand in the
+    // sight line of one of its seats moves outward, 0.07 m clear of that line)
+    const v = vF - T / 2;
+    const xs = S.rows[1] ? sightCrossings(F, S.rows[1], v) : [];
+    const clear = (u, out) => {
+      const x = xs.find((q) => Math.abs(q - u) < 0.07);
+      return x === undefined ? u : x + out * 0.07;
+    };
     for (const lane of S.rows[0].lanes) {
       if (lane.vom) continue;
-      const a = lane.lo(vF) - 0.1;
-      const b = lane.hi(vF) + 0.1;
-      const v = vF - T / 2;
+      const a = clear(lane.lo(vF) - 0.1, -1);
+      const b = clear(lane.hi(vF) + 0.1, 1);
       tube(bkH, P(F, a, yTop + 0.38, v), P(F, b, yTop + 0.38, v), 0.022, 6);
       tube(bkH, P(F, a, yTop + 0.19, v), P(F, b, yTop + 0.19, v), 0.016, 5);
-      for (const u of [a, (a + b) / 2, b]) tube(bkH, P(F, u, yTop - 0.02, v), P(F, u, yTop + 0.38, v), 0.018, 5);
+      for (const u of [a, (a + b) / 2, b]) tube(bkH, P(F, u, (u === a || u === b ? yTop : yWall) - 0.02, v), P(F, u, yTop + 0.38, v), 0.018, 5);
     }
   };
 
@@ -106,7 +154,7 @@ export function buildFrontL7(soup, M, T7) {
     const first = rows[0];
     const vF = first.vF;
     const y = first.y;
-    const top = y + 1.1;
+    const top = y + H;
     wingTop = top;
     const outerK = S.ends.lo.type === 'O' ? 'lo' : 'hi';
     const uOuter = S.ends[outerK].u + (outerK === 'lo' ? -0.2 : 0.2);
@@ -121,8 +169,8 @@ export function buildFrontL7(soup, M, T7) {
     fbox(bkD, F, a, b, vF - T, vF, yfb, y - 0.1, 't');
     fbox(bkD, F, a, b, vF - T - CL, vF - T, yfb, top - 0.12, 'r');
     nozzles(F, a, b, vF - T - CL, yfb + 0.62);
-    railRun(bkS, F, a + 0.1, b - 0.1, vF - T / 2, top - 0.02, top + 0.1, 0.02, 0.014);
-    aisleGuards(S, F, vF, top);
+    sightRailRun(bkS, F, a + 0.1, b - 0.1, vF - T / 2, top - 0.02, y + RAIL, 0.02, 0.014, first);
+    aisleGuards(S, F, vF, top, y + RAIL);
   }
 
   // centre projection
@@ -130,7 +178,7 @@ export function buildFrontL7(soup, M, T7) {
   const first = rows[0];
   const vF = first.vF;
   const y = first.y;
-  const top = y + 1.1;
+  const top = y + H;
   const a = -(half + T);
   const b = half + T;
   const yfb = C.soffit.at(C.apo(vF)) - 0.35;
@@ -140,16 +188,17 @@ export function buildFrontL7(soup, M, T7) {
   const ribbonY1 = top - 0.12;
   const ribbonY0 = ribbonY1 - 1.0;
   nozzles(F, a, b, vF - T - CL, yfb + (ribbonY0 - yfb) * 0.48);
-  railRun(bkS, F, a + 0.1, b - 0.1, vF - T / 2, top - 0.02, top + 0.1, 0.02, 0.014);
-  aisleGuards(C, F, vF, top);
-  // side returns of the projection, up to the height of the wing parapets
+  sightRailRun(bkS, F, a + 0.1, b - 0.1, vF - T / 2, top - 0.02, y + RAIL, 0.02, 0.014, first);
+  aisleGuards(C, F, vF, top, y + RAIL);
+  // side returns of the projection: they rake with the two rows from the top of the centre
+  // upstand to the top of the wing upstands (the inner seats of the wing front row look over them)
   const vEnd = zReturn + 0.02;
   for (const s of [-1, 1]) {
     const u0 = s * half;
     const u1 = s * (half + T);
-    fbox(bkP, F, u0, u1, vF - T, vEnd, y - 0.1, wingTop);
+    swall(bkP, F, [u0, vF - T], [u0, vEnd], T, s, 0, y - 0.1, top, y - 0.1, wingTop);
     fbox(bkD, F, u0, u1, vF - T, vEnd, yfb, y - 0.1, 't');
-    fbox(bkD, F, u1, u1 + s * CL, vF - T - CL, vEnd, yfb, wingTop - 0.12);
+    swall(bkD, F, [u1, vF - T - CL], [u1, vEnd], CL, s, 0, yfb, top - 0.12, yfb, wingTop - 0.12);
   }
   return { F, u0: -31.25, u1: 31.25, v: vF - T - CL - 0.03, y0: ribbonY0, y1: ribbonY1 };
 }

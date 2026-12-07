@@ -49,7 +49,9 @@ function bigSteps(bag, rails) {
   const w = new Tris();
   const p0 = STEPS.top[0];
   const pp = stairProfile(prof);
-  const x = p0[0];
+  // The cheek rides on the north edge of the flight, in FRONT of the Arena Deck's retaining
+  // wall (decks.js), so the zig-zag rail on it stands clear of the deck slab.
+  const x = p0[0] + 0.4;
   for (let i = 0; i < pp.pts.length - 1; i++) {
     const [s0, y0] = pp.pts[i];
     const [s1, y1] = pp.pts[i + 1];
@@ -57,6 +59,11 @@ function bigSteps(bag, rails) {
       w.quad([xa, Y_PLAZA - 0.3, p0[1] + s0], [xa, Y_PLAZA - 0.3, p0[1] + s1], [xa, y1 + 0.25, p0[1] + s1], [xa, y0 + 0.25, p0[1] + s0], [nx, 0, 0]);
     }
     w.quad([x, y0 + 0.25, p0[1] + s0], [x, y1 + 0.25, p0[1] + s1], [x - 0.4, y1 + 0.25, p0[1] + s1], [x - 0.4, y0 + 0.25, p0[1] + s0], [0, 1, 0]);
+  }
+  // close both ends of the cheek (the foot end is seen from the plaza)
+  for (const [k, nz] of [[0, -1], [pp.pts.length - 1, 1]]) {
+    const [s, y] = pp.pts[k];
+    w.quad([x - 0.4, Y_PLAZA - 0.3, p0[1] + s], [x, Y_PLAZA - 0.3, p0[1] + s], [x, y + 0.25, p0[1] + s], [x - 0.4, y + 0.25, p0[1] + s], [0, 0, nz]);
   }
   bag.add(M('precinct.concrete'), w.build(), 3);
 

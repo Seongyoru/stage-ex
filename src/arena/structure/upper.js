@@ -2,7 +2,7 @@
 // LEVEL 7 (Upper Stand concourse, forward side corridors), LEVEL 8 / 9 (plant).
 import { WING_ANGLE } from '../../core/seating.js';
 import { frameC, frameW, xJ, aJ, RC0, RW0 } from './kit.js';
-import { R, Y, wallIn, A_IN, A_ZONE, A_HALL, GATE_PLAN, CIRC, standY } from './plan.js';
+import { R, Y, wallIn, A_IN, A_ZONE, A_HALL, BOX_HALF, GATE_PLAN, CIRC, standY } from './plan.js';
 import { gateDoor, room, wcEntrance, kioskShell, lockers, cubicles, vanity, hydrant, column } from './fittings.js';
 import { signF } from './signs.js';
 
@@ -52,10 +52,16 @@ function level5(kit) {
     const lobbyP = [gI.p, gO.p, 29.0];
     const lobbyIds = [gI.id, gO.id, gJ.id];
     kit.wall(C, 0, rBack, xJ(rBack), rBack, y5, c5, 0.2, 'mortar', 5, lobbyP.map((p) => ({ at: p, w: 3.0, h: c5 - y5 })));
+    // junction gate 504 / 509: its tunnel (arena/bowl) lies on the bisector of the facets and only the
+    // centre-facet half of its mouth faces the lobby. Wall on the wing half, along the back edge line from
+    // the junction to the outer face of the tunnel (outer half width 1.35 m), up past the tunnel ceiling
+    // (+2.3 m): it closes the space under the wing of the Middle Stand, whose floor lies 0.35 m lower.
+    const aMouth = aJ(R.l5BackC);
+    kit.wall(W, aMouth - 0.05, R.l5BackC + 0.1, aMouth + 1.35 / Math.cos(WING_ANGLE / 2) + 0.05, R.l5BackC + 0.1, y5 - 0.35, y5 + 2.45, 0.2, 'mortar', 5);
     const kx = (lobbyP[0] + lobbyP[1]) / 2; // kiosk 5B / 5C between the two centre lobbies
-    // Set the last gate back from the escalator well, leaving a walkable approach
-    // from the concourse around the end of the guard rail.
-    const recessStart = CIRC.esc.comb0 - 1.2;
+    // Set the last gate back: the centre stair core stands in front of it (hall-side face at
+    // CIRC.s357.centreR[0]) and the concourse passes between the two, 2.7 m wide.
+    const recessStart = CIRC.s357.centre[0] + 0.1;
     const recessEnd = lobbyP[2] + 2.95;
     const junctionFace = rFaceC - 1.3;
     kit.wall(C, 0, rFaceC, recessStart, rFaceC, y5, c5, 0.4, 'mortar', 5, [...lobbyP.slice(0, 2).map((p) => ({ at: p, w: 2.4, h: 2.3 })), { at: kx, w: 8.2, h: 2.4 }, { at: 2.6, w: 0.95, h: 2.1 }]);
@@ -82,19 +88,24 @@ function level5(kit) {
       const xo = x + sd * (s45.width / 2 + 0.62); // far side of the landing
       kit.wall(C, Math.min(lob, xo) - 0.1, rLand, Math.max(lob, xo) + 0.1, rLand, y5, c5, 0.2, 'mortar', 5);
       kit.wall(C, xo, rBack + 0.1, xo, rLand, y5, c5, 0.2, 'mortar', 5);
+      // guard rail of the stair opening toward the landing floor beside it and at its low end (the red
+      // balustrade walls of the flight are still below this floor there)
+      const xg = x - sd * (s45.width / 2 + 0.26);
+      kit.rail(C, [[xg, r45, y5], [xg, s45.r0 - 0.16, y5], [x + sd * (s45.width / 2 + 0.26), s45.r0 - 0.16, y5]], 5, { infill: 'mesh' });
       signF(kit, C, 5, lobbyP[1] + sd * 1.4, rLand + 0.75, y5 + 1.6, -sd, 0, 0.62, 0.86, { kind: 'picto', icon: 'stairsDown', caption: 'LEVEL\n3·4·5' });
     });
     signF(kit, C, 5, 22.6, rFaceC + 0.2, y5 + 1.7, 0, 1, 1.05, 2.4, { kind: 'level', level: 5, here: true, lines: [s < 0 ? '<- 501-506' : '507-512 ->'] });
 
-    // guard rail round the escalator well
+    // guard rail round the escalator well: the centre stair core closes most of its hall side, the rear
+    // side runs along the floor strip of the glazed band (arena/exterior)
     const e = CIRC.esc;
     const xe0 = e.comb0 - 0.3;
     const xe1 = e.comb0 + e.run + 0.3;
-    kit.rail(C, [[xe1, e.r0 - 0.05, y5], [xe0, e.r0 - 0.05, y5], [xe0, e.r1 + 0.05, y5]], 5, { infill: 'mesh' });
-    kit.rail(C, [[CIRC.s357.centre[1] + 0.1, e.r1 + 0.05, y5], [xe1, e.r1 + 0.05, y5]], 5, { infill: 'mesh' });
+    kit.rail(C, [[xe1, e.r0 - 0.05, y5], [CIRC.s357.centre[1] + 0.1, e.r0 - 0.05, y5]], 5, { infill: 'mesh' });
+    kit.rail(C, [[xe0, e.r0, y5], [xe0, e.r1 + 0.05, y5], [xe1, e.r1 + 0.05, y5]], 5, { infill: 'mesh' });
     for (const [q0, q1] of [[e.r0 - 0.02, e.r0 + 0.02], [e.r1 - 0.02, e.r1 + 0.02]]) kit.box(C, xe0, xe1, q0, q1, y5 - 0.6, y5 + 0.02, 'bulkhead', 5);
     kit.box(C, xe0 - 0.02, xe0 + 0.02, e.r0, e.r1, y5 - 0.6, y5 + 0.02, 'bulkhead', 5);
-    signF(kit, C, 5, CIRC.s357.centre[1] + 0.9, R.shaft0, y5 + 1.6, 0, -1, 0.62, 0.86, { kind: 'picto', icon: 'escalator', caption: 'LEVEL\n3·5' });
+    signF(kit, C, 5, CIRC.s357.centre[1] + 0.9, e.r0 - 0.05, y5 + 1.6, 0, -1, 0.62, 0.86, { kind: 'picto', icon: 'escalator', caption: 'LEVEL\n3·5' });
   }
 }
 
@@ -106,16 +117,19 @@ function level6(kit) {
   const rFront = R.l6Front;
   // The bowl's thin rear shell sits inside this finished wall. Centre each closed
   // leaf on its opening so it is visible from both the room and the corridor.
-  const rBackWall = 111.3;
+  const rBackWall = R.vipWall;
   const wallThickness = 0.2;
   const jambDepth = wallThickness / 2 + 0.015;
   const leafDepth = 0.06; // half-depth, clears the 0.045 m shell on either side
   for (const s of [1, -1]) {
     const C = frameC(s);
     const W = frameW(s);
-    const doors = [5, 10, 15, 20, 25].map((b) => b + 0.87);
+    // from the centre stair core outward its hall-side wall is the corridor wall (circulation.js); the last
+    // box room backs onto the core and is entered from its side (below)
+    const xCore = CIRC.s357.centre[0];
+    const doors = [5, 10, 15, 20, 25].map((b) => b + 0.87).filter((d) => d + 0.56 < xCore);
     if (s < 0) doors.push(3.98); // organiser's room: door on the house-left side
-    kit.wall(C, 0, rBackWall, 29.85, rBackWall, y6, c6, wallThickness, 'vipPanel', 6, doors.map((d) => ({ at: d, w: 1.0, h: 2.2 })));
+    kit.wall(C, 0, rBackWall, xCore, rBackWall, y6, c6, wallThickness, 'vipPanel', 6, doors.map((d) => ({ at: d, w: 1.0, h: 2.2 })));
     for (const d of doors) {
       kit.box(C, d - 0.48, d + 0.48, rBackWall - leafDepth, rBackWall + leafDepth, y6, y6 + 2.17, 'vipDoor', 6);
       for (const [left, right] of [[d - 0.56, d - 0.48], [d + 0.48, d + 0.56]]) {
@@ -125,6 +139,30 @@ function level6(kit) {
       kit.box(C, d + 0.34, d + 0.38, rBackWall + leafDepth, rBackWall + leafDepth + 0.06, y6 + 0.9, y6 + 1.3, 'stainless', 6);
     }
     kit.wall(C, 30.0, rFront, xJ(rFront), rFront, y6, c6, 0.2, 'boh', 6);
+    // The VIP corridor returns behind the centre stair core (whose LEVEL 6 door opens onto it) and round
+    // the far end of the core to a lobby beside the last box room. Panelled partitions close the return
+    // off from the back-of-house floor and from the leaning rear facade; the first one runs on inside the
+    // side glazing of the glass box as far as the lean reaches (2 m at the ceiling).
+    const [rCore0, rCore1] = CIRC.s357.centreR;
+    const rRet = rCore1 + 2.3; // partition behind the core, 2.2 m clear
+    const xRet = CIRC.s357.centre[1] + 1.9; // partition beyond the end of the core, 1.8 m clear
+    const rHead = rCore0 - 2.1; // head of the lobby
+    const xSide = 30.16; // side wall of the last room, on the edge of the slab notch (slabs.js)
+    kit.wall(C, BOX_HALF + 0.08, rRet - 0.1, BOX_HALF + 0.08, 122.1, y6, c6, 0.16, 'vipPanel', 6);
+    kit.wall(C, BOX_HALF, rRet, xRet + 0.1, rRet, y6, c6, wallThickness, 'vipPanel', 6);
+    kit.wall(C, xRet, rHead - 0.1, xRet, rRet, y6, c6, wallThickness, 'vipPanel', 6);
+    kit.wall(C, xSide - 0.1, rHead, xRet - 0.1, rHead, y6, c6, wallThickness, 'vipPanel', 6);
+    // (the LEVEL 7 slab begins at R.l7Gate: lid over the part of the lobby in front of it)
+    kit.prism(C, [[xSide - 0.1, rHead - 0.1], [xRet + 0.1, rHead - 0.1], [xRet + 0.1, R.l7Gate], [xSide - 0.1, R.l7Gate]], c6, c6 + 0.12, 'soffit', 6);
+    // side wall of the last room with its door: the leaf and its frame pass through the bowl's thin
+    // dividing wall and the room lining of arena/venues (room face at |x| = 29.82) and show on both sides
+    const dR = rCore0 - 1.0;
+    const xIn = 29.79;
+    kit.wall(C, xSide, rHead, xSide, rCore0, y6, c6, wallThickness, 'vipPanel', 6, [{ at: dR - rHead, w: 1.0, h: 2.2 }]);
+    kit.box(C, xIn, xSide + leafDepth, dR - 0.48, dR + 0.48, y6, y6 + 2.17, 'vipDoor', 6);
+    for (const [q0, q1] of [[dR - 0.56, dR - 0.48], [dR + 0.48, dR + 0.56]]) kit.box(C, xIn - 0.01, xSide + jambDepth, q0, q1, y6, y6 + 2.17, 'steelBlack', 6);
+    kit.box(C, xIn - 0.01, xSide + jambDepth, dR - 0.56, dR + 0.56, y6 + 2.17, y6 + 2.28, 'steelBlack', 6);
+    for (const [p0, p1] of [[xIn - 0.06, xIn], [xSide + leafDepth, xSide + leafDepth + 0.06]]) kit.box(C, p0, p1, dR + 0.34, dR + 0.38, y6 + 0.9, y6 + 1.3, 'stainless', 6);
     // wings: wall behind the top row of the Middle Stand, service partitions
     const rw = R.l5BackW + 0.5;
     kit.wall(W, aJ(rw), rw, A_IN, rw, y6, c6, 0.2, 'boh', 6, [{ at: 6 - aJ(rw), w: 1.0, h: 2.1 }, { at: 26 - aJ(rw), w: 1.0, h: 2.1 }]);
@@ -181,16 +219,21 @@ function level7(kit) {
     cubicles(kit, W, 7, { from: wcP[0] + 0.2, to: wcP[0] + 7.56, at: rB0 + 0.24, face: 1, y: y7, n: 8 });
     wing.forEach((g, i) => {
       for (const e of [-1.5, 1.5]) radial7(kit, W, g.p + e, rB0, rf - 0.15);
-      gateDoor(kit, W, 7, { p: g.p, q: rf, axis: 'p', face: 1, y: y7, id: g.id, t: 0.3, board: i === 2 ? -1 : 1, wallH: hall });
+      // 702 / 711: the far stair core begins 2 m beyond the gate (its door is at a = 14.7-16.2), so the
+      // board goes on the near side and the monitor is left out
+      gateDoor(kit, W, 7, { p: g.p, q: rf, axis: 'p', face: 1, y: y7, id: g.id, t: 0.3, board: i === 0 ? 1 : -1, monitor: i !== 1, wallH: hall });
     });
     // wall along the junction (wing side of the 704 / 709 lobby)
     kit.wall(C, xJ(rB0), rB0, xJ(rf), rf, y7, c7, 0.2, 'mortarL7', 7);
 
     // --- centre blocks ---------------------------------------------------------------------------
     const xj0 = xJ(rg);
-    const pJ0 = (cs[1] + 0.2 + xj0) / 2; // junction vomitory, stand end
-    const pJ1 = (cs[1] + 0.2 + xJ(rf)) / 2; // … concourse end
-    kit.wall(C, 0, rg, xj0, rg, y7, y7 + hg, 0.35, 'mortarL7', 7, [{ at: gI.p, w: 2.9, h: 2.4 }, { at: gO.p, w: 2.9, h: 2.4 }, { at: pJ0, w: Math.min(2.6, xj0 - cs[1] - 0.5), h: 2.4 }]);
+    // junction vomitory, stand end: the tunnel of arena/bowl lies on the bisector of the facets (outer half
+    // width 1.35 m, walls 0.18 m) and only its centre-facet half opens into the lobby, so the opening runs
+    // from the inner face of that tunnel wall to the junction; the wall beside it closes the space under the stand
+    const xjw = xj0 - (1.35 - 0.18) / Math.cos(WING_ANGLE / 2);
+    const pJ1 = (cs[1] + 0.2 + xJ(rf)) / 2; // junction vomitory, concourse end
+    kit.wall(C, 0, rg, xj0, rg, y7, y7 + hg, 0.35, 'mortarL7', 7, [{ at: gI.p, w: 2.9, h: 2.4 }, { at: gO.p, w: 2.9, h: 2.4 }, { at: (xjw + xj0 - 0.15) / 2, w: xj0 - 0.15 - xjw, h: 2.4 }]);
     const menP = [gI.p + 1.7, gO.p - 1.7];
     kit.wall(C, 0, rf, xJ(rf), rf, y7, c7, 0.3, 'mortarL7', 7, [
       { at: 2.125, w: 4.25, h: 2.4 },
@@ -211,8 +254,12 @@ function level7(kit) {
     cubicles(kit, C, 7, { from: menP[0] + 0.2, to: menP[0] + 3.9, at: rB0 + 0.24, face: 1, y: y7, n: 4 });
     vanity(kit, C, 7, { axis: 'q', from: rB0 + 2.0, to: rf - 3.2, at: menP[1] - 0.12, face: -1, y: y7 });
     radial7(kit, C, cs[0] - 0.2, rB0, rf - 0.15);
+    // the centre stair core stands at the back of the block band (CIRC.s357.centreR): its door is in a recess
+    // of the concourse face, walled off from the 704 / 709 lobby
+    radial7(kit, C, cs[1] - 0.1, rB0, CIRC.s357.centreR[0]);
+    radial7(kit, C, cs[1] - 0.1, CIRC.s357.centreR[1], rf - 0.15);
 
-    for (const a of [9.2, 30.6]) hydrant(kit, W, 7, a, rf + 0.15, 0, 1, y7);
+    for (const a of [8.1, 30.6]) hydrant(kit, W, 7, a, rf + 0.15, 0, 1, y7); // 8.1: clear of the gate board of 702 / 711
     // --- standing counter along the leaning facade (wings) -------------------------------------
     const rc = wallIn(y7) - 0.5;
     kit.box(W, -9, 30, rc - 0.36, rc, y7 + 1.02, y7 + 1.06, 'steelBlack', 7);

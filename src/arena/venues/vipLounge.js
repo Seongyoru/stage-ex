@@ -91,15 +91,22 @@ export function buildVipLounge(kit, ctx) {
     kit.add(LEVEL, M(white ? 'venues.vipMarbleWhite' : 'venues.vipMarbleBlack'), prism(rectRing(xa, zBack, xb, z1), y0 + 0.004, yf, { bottom: false }));
   }
   // entrance lobby (black marble) and the corridor to the VIP BOX rooms (navy carpet)
-  // (the carpet stops short of the stair cores of arena/structure: |x| > 22.6, z > 81)
+  // (the carpet stops short of the stair cores of arena/structure: |x| > 22.6, z 78.6-82.0)
   const zC = VIP_LOUNGE.zCorridor;
   const zLobby0 = zBack - 3.7;
   kit.add(LEVEL, M('venues.vipMarbleBlack'), prism(rectRing(-6.8, zLobby0, 6.8, zBack), y0 + 0.004, yf, { bottom: false }));
   kit.add(
     LEVEL,
     M('venues.vipCorridorCarpet'),
-    prism([[-30.2, zC], [30.2, zC], [30.2, 80.9], [22.4, 80.9], [22.4, zBack], [6.8, zBack], [6.8, zLobby0], [-6.8, zLobby0], [-6.8, zBack], [-22.4, zBack], [-22.4, 80.9], [-30.2, 80.9]], y0 + 0.004, yf, { bottom: false }),
+    prism([[-22.4, zC], [22.4, zC], [22.4, zBack], [6.8, zBack], [6.8, zLobby0], [-6.8, zLobby0], [-6.8, zBack], [-22.4, zBack]], y0 + 0.004, yf, { bottom: false }),
   );
+  // return of the corridor behind each stair core and round its far end to the lobby of the last box room
+  // (partitions of arena/structure: behind the core at z = 84.2, beyond its end at |x| = 32.4, lobby
+  // |x| 30.26-32.4 x z 76.6-78.6 beside the room)
+  for (const s of [-1, 1]) {
+    const ret = [[22.4, 81.99], [30.61, 81.99], [30.61, 78.62], [30.24, 78.62], [30.24, 76.59], [32.42, 76.59], [32.42, 84.22], [22.4, 84.22]];
+    kit.add(LEVEL, M('venues.vipCorridorCarpet'), prism(ret.map(([x, z]) => [s * x, z]), y0 + 0.004, yf, { bottom: false }));
+  }
 
   // --- hall-side wall (macassar, both faces) with the banquette ---------------------------------------
   const wallPathR = joinPaths(arcPath(6.9, zEnd, 1.5, Math.PI, 1.5 * Math.PI, 6), arcPath(18.8, zEnd, 1.5, 1.5 * Math.PI, 2 * Math.PI, 6));

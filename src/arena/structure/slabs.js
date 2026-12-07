@@ -1,19 +1,15 @@
 // Floor slabs of LEVEL 1-9 behind / under the stands and of the backstage block.
 // Each slab = 50 mm floor finish (its own material per level) on a 300 mm structural slab
 // whose underside is the exposed black soffit of the storey below.
-import { frameC, frameW, xJ, RC0, RW0 } from './kit.js';
+import { frameC, frameW, xJ, aJ, RC0, RW0 } from './kit.js';
 import { WING_ANGLE } from '../../core/seating.js';
-import { SPEC } from '../../core/spec.js';
-import { R, Y, wallIn, A_IN, A_ZONE, bandRing, rectRing, CIRC, BS, GLASS_BOX } from './plan.js';
+import { R, Y, wallIn, A_IN, A_ZONE, BOX_HALF, bandRing, rectRing, CIRC, BS, GLASS_BOX } from './plan.js';
 
 const SIN = Math.sin(WING_ANGLE);
 const COS = Math.cos(WING_ANGLE);
 
-/** Rear face of the VIP box rooms built by arena/bowl: glass front 72.3 + room depth 7.0 (model-spec tiers LEVEL 6). */
-export const VIP_BACK_Z = (() => {
-  const vip = SPEC.tiers.find((t) => t.level === 'LEVEL 6');
-  return vip.outerRadius_m - RC0 - 0.48 + vip.rowPitch_m + 0.48 + vip.roomDepth_m; // 79.295
-})();
+/** Rear of the VIP box rooms built by arena/bowl = centre line of the VIP corridor wall (z = 78.7). */
+export const VIP_BACK_Z = R.vipWall - RC0;
 
 export function slab(kit, ring, holes, yTop, level, floorMat, t = 0.35) {
   kit.prismW(ring, yTop - 0.05, yTop, floorMat, level, { holes, bottom: false });
@@ -23,16 +19,17 @@ export function slab(kit, ring, holes, yTop, level, floorMat, t = 0.35) {
 const both = (fn) => [fn(1), fn(-1)];
 
 // --- openings ---------------------------------------------------------------------------------
-/** Shaft interiors of the six 3-5-7 stair cores. */
+/** Shafts of the six 3-5-7 stair cores: lateral range p0..p1 and apothem range q0..q1 (outer faces). */
 export function shafts357() {
   const out = [];
+  const c = CIRC.s357;
   for (const s of [1, -1]) {
-    for (const [a0, a1] of CIRC.s357.wing) out.push({ f: frameW(s), s, p0: a0, p1: a1, kind: 'wing' });
-    out.push({ f: frameC(s), s, p0: CIRC.s357.centre[0], p1: CIRC.s357.centre[1], kind: 'centre' });
+    for (const [a0, a1] of c.wing) out.push({ f: frameW(s), s, p0: a0, p1: a1, q0: R.shaft0, q1: R.shaft1, kind: 'wing' });
+    out.push({ f: frameC(s), s, p0: c.centre[0], p1: c.centre[1], q0: c.centreR[0], q1: c.centreR[1], kind: 'centre' });
   }
   return out;
 }
-const hole357 = () => shafts357().map((c) => rectRing(c.f, c.p0 + 0.2, c.p1 - 0.2, R.shaft0 + 0.2, R.shaft1 - 0.2));
+const hole357 = () => shafts357().map((c) => rectRing(c.f, c.p0 + 0.2, c.p1 - 0.2, c.q0 + 0.2, c.q1 - 0.2));
 
 export function liftShafts() {
   const out = [];
@@ -126,18 +123,20 @@ export function buildSlabs(kit) {
     const holes = [
       ...hole357(),
       ...holeLifts(),
-      ...both((s) => rectRing(frameC(s), e.comb0 - 0.25, e.comb0 + e.run + 0.25, e.r0, e.r1)),
+      // (the well ends 3 cm short of the slab edge at the rear wall, so that the opening stays inside the ring)
+      ...both((s) => rectRing(frameC(s), e.comb0 - 0.25, e.comb0 + e.run + 0.25, e.r0, Math.min(e.r1, wallIn(0) - 0.03))),
       ...s45.xs.flatMap((x) => both((s) => rectRing(frameC(s), x - s45.width / 2 - 0.1, x + s45.width / 2 + 0.1, s45.r0 - 0.1, s45.r0 + 15 * s45.going))),
     ];
     slab(kit, bandRing({ rc0: R.l5BackC, rw0: R.l5BackW, r1: wallIn(0), box: true }), holes, Y[5], 5, 'floorSealed');
   }
 
-  // LEVEL 6: VIP floor shell. The 11 box rooms themselves (floor, dividing walls, rear wall at
-  // z = 79.3-79.5) are built by arena/bowl (vip.js): the slab is notched around them.
+  // LEVEL 6: VIP floor shell. The 11 box rooms themselves (floor, dividing walls, thin rear shell
+  // at z = 78.7) are built by arena/bowl (vip.js): the slab is notched around them and starts
+  // under the VIP corridor wall.
   {
     const ring = bandRing({ rc0: R.l6Front, rw0: R.l5BackW + 0.3, r1: wallIn(0), box: true });
     const z0 = R.l6Front - RC0;
-    const zV = VIP_BACK_Z + 0.21;
+    const zV = VIP_BACK_Z;
     const i = ring.findIndex((p) => Math.abs(p[0] + xJ(R.l6Front)) < 1e-6 && Math.abs(p[1] - z0) < 1e-6);
     ring.splice(i + 1, 0, [-30.16, z0], [-30.16, zV], [30.16, zV], [30.16, z0]);
     slab(kit, ring, [...hole357(), ...holeLifts()], Y[6], 6, 'floorVipShell');
@@ -145,6 +144,30 @@ export function buildSlabs(kit) {
 
   // LEVEL 7: Upper Stand concourse + Arena Bar 7 floor
   slab(kit, bandRing({ rc0: R.l7Gate, r1: wallIn(Y[7]), box: true }), [...hole357(), ...holeLifts()], Y[7], 7, 'floorDark');
+
+  // Beside the glass box the floors continue on the strips of the facade bands (arena/exterior), which
+  // begin at the box edge |x| = 23.0 while the box floor ends at BOX_HALF = 22.6: close the 0.4 m between
+  // them out to where the side glazing of the box begins (apothem 119.8 / 119.7 / 122.0 on LEVEL 5 / 6 / 7).
+  for (const [lv, rOut, floorMat] of [[5, 119.8, 'floorSealed'], [6, 119.7, 'floorVipShell'], [7, 122.0, 'floorDark']]) {
+    for (const s of [1, -1]) slab(kit, rectRing(frameC(s), BOX_HALF, GLASS_BOX.halfWidth, wallIn(Y[lv]), rOut), [], Y[lv], lv, floorMat);
+  }
+
+  // Junction gates 504 / 509 and 704 / 709: their tunnels (arena/bowl) lie on the bisector of the two
+  // facets and end square to it, 0.4 m short of the corner of the slab edges. Floor wedge that closes
+  // the gap: from the corner to the points where the 1.35 m outer half width of the tunnel
+  // (bowl/layout.js VOM_HW) meets the edge lines, lapped 6 cm under the tunnel floor (which lies 12 mm higher).
+  {
+    const hwJ = 1.35 / Math.cos(WING_ANGLE / 2);
+    const lap = 0.06;
+    for (const [lv, rJ, floorMat] of [[5, R.l5BackC, 'floorSealed'], [7, R.l7Gate, 'floorDark']]) {
+      for (const s of [1, -1]) {
+        const back = ([x, z]) => [x - s * lap * Math.sin(WING_ANGLE / 2), z - lap * Math.cos(WING_ANGLE / 2)];
+        const pc = frameC(s).pt(xJ(rJ) - hwJ, rJ);
+        const pw = frameW(s).pt(aJ(rJ) + hwJ, rJ);
+        slab(kit, [pc, frameC(s).pt(xJ(rJ), rJ), pw, back(pw), back(pc)], [], Y[lv], lv, floorMat);
+      }
+    }
+  }
 
   // LEVEL 8 / 9: plant
   slab(kit, bandRing({ rc0: R.shaft1 + 0.2, r1: wallIn(Y[8]), box: true }), [], Y[8], 8, 'floorBoh', 0.3);

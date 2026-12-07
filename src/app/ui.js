@@ -540,7 +540,7 @@ export class UI {
     if (this.promptGate === door?.id && this.promptOpen === door?.open) return;
     this.promptGate = door?.id;
     this.promptOpen = door?.open;
-    this.doorPrompt = door ? tr(door.open ? '{0} · 문 닫기' : '{0} · 문 열기', 'GATE ' + door.id) : '';
+    this.doorPrompt = door ? tr(door.open ? '{0} · 문 닫기' : '{0} · 문 열기', door.label || 'GATE ' + door.id) : '';
     this.syncHud();
   }
 

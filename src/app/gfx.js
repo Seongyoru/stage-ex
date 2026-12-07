@@ -32,6 +32,13 @@ export class Gfx {
     this._acc = 0;
     this._frames = 0;
     this._cool = 0;
+    this._paced = false; // the previous frame was held back by the loop
+    this._still = false; // held-back frames are drawn at the full resolution
+    this._slow = 0; // slow windows in a row
+    this._pace = Infinity; // shortest average frame time seen: the display's own pace
+    this._up = Infinity; // seconds since the scale was last raised
+    this._hold = 0; // seconds until the scale may be raised again
+    this._wait = 10; // length of the next hold
     this.bloomEnabled = false;
     this.composer = null;
     this.bloomPass = null;
@@ -47,7 +54,7 @@ export class Gfx {
   }
 
   get pixelRatio() {
-    return Math.max(0.5, this.maxDpr * this.scale);
+    return Math.max(0.5, this.maxDpr * (this._still ? 1 : this.scale));
   }
 
   /** Size the drawing buffer to the canvas' CSS box. Returns true when it changed. */
@@ -71,20 +78,46 @@ export class Gfx {
   /**
    * Adaptive resolution: lower the pixel ratio when frames are slow, raise it again
    * when there is headroom. Call once per rendered frame with the frame time in seconds.
+   * `paced` marks a frame the loop held back on purpose (idle throttle) or drew while
+   * loading: its time says nothing about the render cost, nor does that of the frame after it.
    */
-  adapt(dt) {
+  adapt(dt, paced = false) {
     if (this.fixedDpr) return;
+    this._cool -= dt;
+    this._hold -= dt;
+    this._up += dt;
+    const skip = paced || this._paced;
+    this._paced = paced;
+    if (skip !== this._still) {
+      // a held-back frame is a still picture with time to spare: full resolution
+      this._still = skip;
+      this.resize();
+    }
+    if (skip) return;
     this._acc += dt;
     this._frames++;
-    this._cool -= dt;
     if (this._frames < 30) return;
     const avg = (this._acc / this._frames) * 1000;
     this._acc = 0;
     this._frames = 0;
+    this._pace = Math.min(this._pace, avg);
+    this._slow = avg > 26 ? this._slow + 1 : 0;
     if (this._cool > 0) return;
     const before = this.scale;
-    if (avg > 26 && this.scale > 0.55) this.scale = Math.max(0.55, this.scale * 0.85);
-    else if (avg < 12.5 && this.scale < 1) this.scale = Math.min(1, this.scale * 1.12);
+    // one slow window can be a hitch (late textures, a new shader): two in a row are overload
+    if (this._slow > 1 && this.scale > 0.55) {
+      this.scale = Math.max(0.55, this.scale * 0.85);
+      // a raise that had to be taken back at once: wait longer before trying again
+      if (this._up < 6) {
+        this._hold = this._wait;
+        this._wait = Math.min(this._wait * 2, 160);
+      }
+    } else if (this.scale < 1 && this._hold <= 0 && avg < Math.max(12.5, Math.min(this._pace * 1.1, 22))) {
+      // headroom: frames well under budget, or (a 60 Hz screen never shows less than
+      // 16.7 ms) frames that keep the display's own pace
+      this.scale = Math.min(1, this.scale * 1.12);
+      this._up = 0;
+    }
     if (this.scale !== before) {
       this._cool = 1.5;
       this.resize();

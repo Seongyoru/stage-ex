@@ -176,8 +176,10 @@ export function buildDecks(bag, rails, ctx) {
   edgeBeam([nudge(SHOULDER_L, ring, 0.12), nudge(lerpIn(L3_WALL_RING[2], SHOULDER_L, 0.02), ring, 0.12)], { rail: false });
 
   // --- retaining edges toward the lower levels ---------------------------------------------
-  // north end of the Big Steps: wall of the Arena Deck above the landing
-  const nA = [STEPS.xNorth, STEPS.zTop + STEPS.depth];
+  // north end of the Big Steps: retaining wall of the Arena Deck, from the top nosing of the
+  // flight outward. It must start at the top of the steps, not at their foot: the low raked
+  // cheek wall beside the flight (stairs.js) leaves a triangle open to the yard under the deck.
+  const nA = [STEPS.xNorth, STEPS.zTop];
   const nB = [STEPS.xNorth, NGATE.zDeckEdge];
   bag.add(concrete, edgeWall(nA, nB, Y_PLAZA - SLAB, Y_DECK + KERB, 0.4, ring), 3);
   rails.run([[STEPS.xNorth - 0.2, Y_DECK + KERB, nA[1]], [STEPS.xNorth - 0.2, Y_DECK + KERB, nB[1] - 0.2]], { h: 1.0, level: 3 });

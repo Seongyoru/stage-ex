@@ -15,6 +15,16 @@ import * as THREE from 'three';
 
 const registry = new Map();
 
+/**
+ * Woven seat fabric scatters part of the house light at the surface of its yarn, unsaturated, on top
+ * of the dyed colour: under the house lights the upholstery reads lighter and greyer than its palette
+ * colour by about this much, in linear light on all three channels (research/00-consolidated.md 9.2:
+ * the navy "reads steel blue when brightly lit"; Oricon photos 20230922_111820 / _111817 from the
+ * stage). The hemisphere house light has no surface term, so the albedo of the fabrics carries it:
+ * tools/gen/grade-textures.mjs for the texture sets, app/assets.js for the generated chair models.
+ */
+export const FABRIC_SHEEN = 0.06;
+
 export function mat(id, params = {}) {
   const existing = registry.get(id);
   if (existing) return existing;

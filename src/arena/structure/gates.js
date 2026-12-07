@@ -28,15 +28,15 @@ export class GateDoors {
   build(group) {
     const batches = new Map();
     for (const door of this.pairs) {
-      const key = [door.level, door.half, door.height].join('/');
+      const key = [door.level, door.half, door.height, door.mat || 'gateDoor'].join('/');
       if (!batches.has(key)) batches.set(key, []);
       batches.get(key).push(door);
     }
     for (const batch of batches.values()) {
-      const { level, half, height } = batch[0];
+      const { level, half, height, mat = 'gateDoor' } = batch[0]; // mat: leaf finish (the stair-core doors are grey steel)
       const kit = new Kit();
       const box = (a, b, v0, v1, y0, y1, mat) => kit.box(frameXZ, a, b, v0, v1, y0, y1, mat, level);
-      box(0, half - 0.004, -0.028, 0.028, 0.01, height - 0.01, 'gateDoor');
+      box(0, half - 0.004, -0.028, 0.028, 0.01, height - 0.01, mat);
       box(0.02, half - 0.024, -0.032, 0.032, 0.01, 0.22, 'stainless');
       const handle = half - 0.14;
       for (const side of [-1, 1]) {

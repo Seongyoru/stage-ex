@@ -312,7 +312,7 @@ export const messages = {
   "참고 문헌": ["Further reading","参考文献"],
   "梓設計 · 鹿島建設 · ケン・コーポレーション 보도자료, 新建築 2023:10, 商店建築 2024-01, JATET 저널(설계자 단면 · 평면), コトブキシーティング · L-Acoustics · Fujitec 납품 사례.": ["Azusa Sekkei, Kajima and Ken Corporation releases; Shinkenchiku, Oct 2023; Shotenkenchiku, Jan 2024; JATET drawings; Kotobuki Seating, L-Acoustics and Fujitec case studies.","梓設計・鹿島建設・ケン・コーポレーションの発表資料、新建築2023年10月号、商店建築2024年1月号、JATET誌の断面図・平面図、コトブキシーティング・L-Acoustics・フジテックの納入事例。"],
   "현재 불러오지 못한 모델 부분: {0}": ["Model parts unavailable: {0}","読み込めなかったモデル：{0}"],
-  "three.js · three-mesh-bvh · Vite로 제작. 외부 서버로 전송되는 데이터는 없습니다.": ["Built with three.js, three-mesh-bvh and Vite.","three.js・three-mesh-bvh・Viteで制作。"],
+  "three.js · three-mesh-bvh · Vite로 제작. 공개 사이트(seongyoru.github.io)에 접속하면 방문이 GoatCounter로 익명 집계됩니다. 쿠키는 쓰지 않고, 연 주소와 링크 옵션 · 이전 페이지 · 브라우저와 운영체제 · 언어 · 화면 너비 · 국가(지역)만 집계하며 IP 주소는 저장하지 않습니다. 그 밖에 외부로 나가는 요청은 항공사진 지면을 켰을 때 MLIT 서버에서 받는 지도 타일뿐입니다.": ["Built with three.js, three-mesh-bvh and Vite. Opening the public site (seongyoru.github.io) is counted anonymously with GoatCounter. It uses no cookies and counts only the address opened and its link options, the page you came from, browser and system, language, screen width and country or region; no IP address is stored. The only other outside request is for map tiles from an MLIT server when Aerial imagery is switched on.","three.js・three-mesh-bvh・Viteで制作。公開サイト（seongyoru.github.io）を開くと、訪問がGoatCounterで匿名集計されます。Cookieは使わず、開いたアドレスとリンクのオプション・参照元ページ・ブラウザとOS・言語・画面幅・国（地域）だけを集計し、IPアドレスは保存しません。それ以外の外部へのリクエストは、「航空写真」をオンにしたときに国土交通省のサーバーから取得する地図タイルだけです。"],
   "드래그 / 우클릭 드래그 / 휠": ["Drag / right-drag / scroll","ドラッグ／右ドラッグ／ホイール"],
   "회전 / 이동 / 확대": ["Orbit / pan / zoom","回転／平行移動／ズーム"],
   "터치": ["Touch","タッチ"],

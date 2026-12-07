@@ -3,7 +3,7 @@
 // five lift cores. Fact sheet §4.2.
 import { LEVEL_Y } from '../../core/envelope.js';
 import { frameC, frameW, frameX, RC0 } from './kit.js';
-import { R, Y, CIRC, BS } from './plan.js';
+import { Y, CIRC, BS } from './plan.js';
 import { shafts357, liftShafts, BS_STAIR } from './slabs.js';
 import { signF } from './signs.js';
 import { levelAt } from './fittings.js';
@@ -77,9 +77,9 @@ function cores357(kit) {
   const run = (c.n - 1) * c.going; // 4.32
   const topY = Y[8] - 0.3;
   for (const sh of shafts357()) {
-    const { f, p0, p1 } = sh;
-    const q0 = R.shaft0;
-    const q1 = R.shaft1;
+    const { f, p0, p1, q0, q1 } = sh;
+    const centre = sh.kind === 'centre';
+    const flightW = centre ? c.centreFlightW : c.flightW;
     const qm = (q0 + q1) / 2;
     const land = (p1 - p0 - 0.4 - run) / 2; // landing length at both ends
     const pa = p0 + 0.2 + land; // start of the flights
@@ -91,17 +91,23 @@ function cores357(kit) {
       const yt = i < storeys.length - 1 ? LEVEL_Y[storeys[i + 1]] : topY;
       const m = wallMat(lv);
       const door = { at: 0.2 + land / 2 + 0.05, w: 1.5, h: 2.2 };
-      const outside = lv === 7; // on LEVEL 7 the concourse is on the outer side of the block band
+      // door on the outer side: on LEVEL 7, where the concourse is outside the block band, and on LEVEL 6
+      // for the centre cores, whose hall side is the wall of the VIP box rooms
+      const outside = lv === 7 || (centre && lv === 6);
       kit.wall(f, p0, q0 + 0.1, p1, q0 + 0.1, yb, yt, 0.2, m, lv, outside ? [] : [door]);
       kit.wall(f, p0, q1 - 0.1, p1, q1 - 0.1, yb, yt, 0.2, m, lv, outside ? [door] : []);
       kit.wall(f, p0 + 0.1, q0 + 0.2, p0 + 0.1, q1 - 0.2, yb, yt, 0.2, m, lv);
       kit.wall(f, p1 - 0.1, q0 + 0.2, p1 - 0.1, q1 - 0.2, yb, yt, 0.2, m, lv);
-      // door leaves (steel fire doors, closed) and the stair pictogram
+      // door leaves (steel fire doors) and the stair pictogram. The leaves open like the seating gates
+      // (structure/gates.js) and swing out of the shaft, clear of the flight that arrives beside the door.
       const qd = outside ? q1 - 0.1 : q0 + 0.1;
       const dq = outside ? 1 : -1;
       const pd = p0 + door.at;
-      for (const e of [-1, 1]) kit.box(f, pd + (e < 0 ? -0.75 : 0.005), pd + (e < 0 ? -0.005 : 0.75), qd - 0.03, qd + 0.03, yb, yb + 2.2, lv === 6 ? 'vipDoor' : 'door', lv);
-      for (const e of [-1, 1]) kit.box(f, pd + e * 0.1 - 0.015, pd + e * 0.1 + 0.015, qd + dq * 0.03, qd + dq * 0.08, yb + 0.9, yb + 1.3, 'stainless', lv);
+      const [dx, dz] = f.pt(pd, qd);
+      const du = f.dir(1, 0);
+      const dn = f.dir(0, -dq);
+      kit.gates.pairs.push({ id: `stair ${f.name} ${p0} L${lv}`, label: 'LEVEL 3·5·7', level: lv, x: dx, y: yb, z: dz, u: [du[0], 0, du[1]], n: [dn[0], 0, dn[1]],
+        half: door.w / 2, height: door.h, angle: 0, open: false, mat: lv === 6 ? 'vipDoor' : 'door' });
       if (lv !== 6) signF(kit, f, lv, pd + 1.35, qd + dq * 0.1, yb + 1.65, 0, dq, 0.62, 0.86, { kind: 'picto', icon: 'stairs', caption: 'LEVEL\n3·5·7' });
       kit.box(f, pd - 0.25, pd + 0.25, qd + dq * 0.1, qd + dq * 0.14, yb + 2.3, yb + 2.46, 'exitSign', lv);
       // floor landing of this level (the slab is cut out over the whole shaft)
@@ -112,9 +118,9 @@ function cores357(kit) {
         return;
       }
       // two flights per 5.4 m storey, half landing at the far end
-      const fl1 = kit.flight(f, pa, (qm + q1 - 0.2) / 2 + 0.05, yb, 1, 0, c.n, c.rise, c.going, c.flightW, 'stairConcrete', lv, { waist: 0.22, yFloor: lv === 3 ? yb : null, nosing: 'stairNosing' });
+      const fl1 = kit.flight(f, pa, (qm + q1 - 0.2) / 2 + 0.05, yb, 1, 0, c.n, c.rise, c.going, flightW, 'stairConcrete', lv, { waist: 0.22, yFloor: lv === 3 ? yb : null, nosing: 'stairNosing' });
       kit.box(f, pb, p1 - 0.2, q0 + 0.2, q1 - 0.2, yb + 2.7 - 0.22, yb + 2.7, 'stairConcrete', lv);
-      kit.flight(f, pb, (qm + q0 + 0.2) / 2 - 0.05, yb + 2.7, -1, 0, c.n, c.rise, c.going, c.flightW, 'stairConcrete', lv, { waist: 0.22, nosing: 'stairNosing' });
+      kit.flight(f, pb, (qm + q0 + 0.2) / 2 - 0.05, yb + 2.7, -1, 0, c.n, c.rise, c.going, flightW, 'stairConcrete', lv, { waist: 0.22, nosing: 'stairNosing' });
       // handrails on the shaft walls and the balustrade between the flights
       kit.beam(f, [pa, q1 - 0.27, yb + 0.92], [pb, q1 - 0.27, yb + 2.7 + 0.92], 0.045, 0.045, 'steelBlack', lv);
       kit.beam(f, [pb, q0 + 0.27, yb + 2.7 + 0.92], [pa, q0 + 0.27, yb + 5.4 + 0.92], 0.045, 0.045, 'steelBlack', lv);

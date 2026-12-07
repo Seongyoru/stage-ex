@@ -23,7 +23,12 @@
 //       Placements = the manifest's own list + every slot of that type in the PROP_SLOTS exported
 //       by the model modules. Each mesh of a GLB becomes one InstancedMesh.
 import * as THREE from 'three';
-import { applyTextureManifest } from '../core/materials.js';
+import { applyTextureManifest, getMaterial, FABRIC_SHEEN } from '../core/materials.js';
+
+// Seat kinds whose generated chair has its baked upholstery graded to the fabric of that kind
+// (gradeSeatFabric). The VIP chair is left as generated: its fabric lies at 8-bit levels 10-36 of a
+// JPEG atlas, too dark to be graded without blotches.
+const SEAT_FABRIC = { balcony: 'seat.fabricRed' };
 
 async function fetchJson(url) {
   try {
@@ -118,6 +123,88 @@ function fitMatrix(root, p) {
 }
 
 /**
+ * A generated chair carries its upholstery in a baked atlas, far from the fabric of the seat kind it
+ * replaces (balcony: dark crimson #5e1916 for vermilion). Grade the atlas on the CPU the way
+ * tools/gen/grade-textures.mjs grades the fabric sets: the texels of the upholstery's hue are scaled
+ * in linear light until their mean is the palette colour of that fabric, plus its sheen. Wood, plastic
+ * and steel keep their colours.
+ */
+function gradeSeatFabric(material, kind) {
+  const fabric = getMaterial(SEAT_FABRIC[kind]);
+  const image = material?.map?.image;
+  if (!fabric || !image?.width || typeof document === 'undefined') return;
+  const K = 4; // the mask is made on K x K texel cells: single texels of a dark JPEG atlas are too noisy
+  const W = image.width;
+  const H = image.height;
+  const w = Math.ceil(W / K);
+  const h = Math.ceil(H / K);
+  const read = (cw, ch) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0, cw, ch);
+    return { canvas, ctx, data: ctx.getImageData(0, 0, cw, ch) };
+  };
+  const step = THREE.MathUtils.smoothstep;
+  const apart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  // per cell: its hue and how clearly it is a colour at all
+  const cells = read(w, h).data.data;
+  const hue = new Float32Array(w * h);
+  const mask = new Float32Array(w * h);
+  const bins = new Float32Array(90);
+  for (let i = 0; i < w * h; i++) {
+    const r = cells[4 * i] / 255;
+    const g = cells[4 * i + 1] / 255;
+    const b = cells[4 * i + 2] / 255;
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    if (mx < 0.03 || d <= 0) continue;
+    hue[i] = (60 * (mx === r ? (g - b) / d : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) + 360) % 360;
+    mask[i] = step(d / mx, 0.25, 0.45);
+    bins[Math.floor(hue[i] / 4) % 90] += mask[i];
+  }
+  // hue of the upholstery on this atlas: the most frequent one within 40° of the fabric's own
+  const want = new THREE.Color(`#${fabric.userData.baseColor}`); // linear
+  const fabricHue = want.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
+  let peak = fabricHue;
+  let most = 0;
+  for (let i = 0; i < 90; i++) {
+    const n = bins[i] + bins[(i + 1) % 90] + bins[(i + 89) % 90];
+    if (apart(i * 4 + 2, fabricHue) <= 40 && n > most) {
+      most = n;
+      peak = i * 4 + 2;
+    }
+  }
+  for (let i = 0; i < w * h; i++) mask[i] *= 1 - step(apart(hue[i], peak), 7, 12);
+
+  const { canvas, ctx, data } = read(W, H);
+  const px = data.data;
+  const lin = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const at = (i) => mask[Math.floor(Math.floor(i / 4 / W) / K) * w + Math.floor(((i / 4) % W) / K)];
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const m = at(i);
+    n += m;
+    for (let c = 0; c < 3; c++) sum[c] += m * lin[px[i + c]];
+  }
+  if (n < W * H * 0.02) return; // no upholstery of that hue on the atlas
+  const gain = [(want.r * n) / sum[0], (want.g * n) / sum[1], (want.b * n) / sum[2]];
+  for (let i = 0; i < px.length; i += 4) {
+    const m = at(i);
+    if (m <= 0) continue;
+    for (let c = 0; c < 3; c++) {
+      const l = Math.min(1, lin[px[i + c]] * (1 + m * (gain[c] - 1)) + m * FABRIC_SHEEN);
+      px[i + c] = Math.round(255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055));
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  material.map.image = canvas;
+  material.map.needsUpdate = true;
+}
+
+/**
  * Load public/models/manifest.json and instance the listed GLB props.
  *   slotExports  PROP_SLOTS exports of the model modules
  *   seatsApi     the arena/seats module (for "seat" entries), optional
@@ -182,6 +269,11 @@ export async function loadProps(slotExports, seatsApi, quality = 'high') {
         if (first && seatsApi && typeof seatsApi.setSeatModel === 'function') {
           try {
             const g = first.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(local, first.matrixWorld));
+            try {
+              gradeSeatFabric(first.material, p.seat);
+            } catch (e) {
+              console.warn(`[assets] upholstery of seat model "${p.seat}" left as generated:`, e?.message || e);
+            }
             seatModels.push({ kind: p.seat, geometry: g, material: first.material });
           } catch (e) {
             console.warn(`[assets] seat model "${p.seat}" rejected:`, e?.message || e);

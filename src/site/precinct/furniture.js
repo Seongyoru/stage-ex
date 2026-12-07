@@ -89,7 +89,7 @@ function computeSlots() {
   for (const a of [7.5, 14.5, 21.5]) add('kitchen_car', P(a, -7.5), Pz, PF.rotY);
 
   // --- single objects built elsewhere ---------------------------------------------------------------
-  add('zigzag_rail', [STEPS.xNorth - 0.2, STEPS.zTop + STEPS.depth / 2], Y_PLAZA + (Y_DECK - Y_PLAZA) / 2, Math.PI / 2);
+  add('zigzag_rail', [STEPS.xNorth + 0.2, STEPS.zTop + STEPS.depth / 2], Y_PLAZA + (Y_DECK - Y_PLAZA) / 2, Math.PI / 2);
   add('outdoor_vision', H(VISION.a, VISION.b), VISION.y, HF.rotY);
   add('brick_lift_tower', FACET_L.at(LIFT_N.t + LIFT_N.len / 2, (LIFT_N.off0 + LIFT_N.off1) / 2), 0, rotL);
   add('brick_lift_tower', H(LIFT_W.a, LIFT_W.b), 0, HF.rotY);
@@ -232,7 +232,7 @@ export function buildFurniture(bag, rails, ctx) {
       for (let i = 0; i < pts.length - 1; i++) if (d <= pts[i + 1][0]) return pts[i][1] + ((pts[i + 1][1] - pts[i][1]) * (d - pts[i][0])) / (pts[i + 1][0] - pts[i][0] || 1);
       return pts[pts.length - 1][1];
     };
-    const x = STEPS.xNorth - 0.2;
+    const x = STEPS.xNorth + 0.2; // centre of the cheek wall, which stands in front of the deck wall
     const n = 9;
     const len = STEPS.depth - 0.4;
     let prev = null;

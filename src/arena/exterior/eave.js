@@ -23,12 +23,22 @@ import {
   add,
   mul,
 } from './common.js';
+import { STAND_EXTENT } from '../../core/envelope.js';
 
 const COVE_N = 14;
 const RIM_END = 7.2; // along a side facet: the raised roof starts this far from the flank plane
 const NOSE_N = 6;
 const COLUMN_TOP = FACADE.columns.topElevation_m; // 37.27 (hidden above the soffit)
 const HALF = FACADE.columns.section_m / 2; // 0.6
+
+// The Upper Stand runs back to the eave: its facets are parallel to the three rear facets and the
+// back edge of its last tread lies 0.3 m outside the junction on the centre facet, 0.4 m on the
+// wings; arena/bowl puts a 0.25 m rear wall on that edge. From just below the floor of the last
+// row the closure of the eave cavity therefore stands S_BACK inside the tip: 0.3 m behind the
+// back of the stand on every facet (one station for all three, so that it mitres at the hips).
+const UPPER = { R: STAND_EXTENT['L7/RW'], C: STAND_EXTENT['L7/C'], L: STAND_EXTENT['L7/LW'] };
+const S_BACK = Math.min(...FACETS.map((fc) => fc.P0[0] * fc.N[0] + fc.P0[1] * fc.N[1] - UPPER[fc.key].vBack - 0.3));
+const Y_BACK = UPPER.C.yBack - 0.25; // the step lies inside the depth of the last tread
 
 /** Section of the soffit from the junction out to the top of the rounded lip. */
 function soffitProfile() {
@@ -143,13 +153,19 @@ function eaveShell(col, detail) {
       ],
       { f0, f1 },
     );
-    // inner closure of the eave cavity: from the junction up to the underside of the roof lid
+    // inner closure of the eave cavity: behind the recessed band from the junction up to the last
+    // tread of the Upper Stand, a step back over the soffit there, then behind the back of the
+    // stand up to the underside of the roof lid (it must not stand in the last row of seats)
     const lining = col.geo('roof.underside', { part: 'eave cavity closure' });
     // (beside the flank the raised roof has not started yet: there the wall stops under the rim)
     const sC = S_JUNC + 0.02;
     const span = fc.a1(sC) - fc.a0(sC);
     const fStep = fc.sg === 1 ? (RIM_END - fc.a0(sC)) / span : fc.sg === -1 ? 1 - RIM_END / span : null;
     const pieces = fStep === null ? [[f0, f1, true]] : fc.sg === 1 ? [[f0, fStep, false], [fStep, f1, true]] : [[f0, fStep, true], [fStep, f1, false]];
+    const both = (a, b, c, d, n) => {
+      lining.quad(a, b, c, d, n);
+      lining.quad(a, b, c, d, mul(n, -1));
+    };
     for (const [fs0, fs1, underRoof] of pieces) {
       const NSEG = underRoof ? 6 : 1;
       for (let j = 0; j < NSEG; j++) {
@@ -157,11 +173,16 @@ function eaveShell(col, detail) {
         const fb = lerp(fs0, fs1, (j + 1) / NSEG);
         const a0 = fc.pt(fa, sC, Y_LEAN_TOP - 0.01);
         const b0 = fc.pt(fb, sC, Y_LEAN_TOP - 0.01);
-        const a1 = [a0[0], underRoof ? roofY(a0[0], a0[2]) - 0.3 : fc.lip(fa) - 0.5, a0[2]];
-        const b1 = [b0[0], underRoof ? roofY(b0[0], b0[2]) - 0.3 : fc.lip(fb) - 0.5, b0[2]];
+        const a1 = fc.pt(fa, sC, Y_BACK);
+        const b1 = fc.pt(fb, sC, Y_BACK);
+        const a2 = fc.pt(fa, S_BACK, Y_BACK);
+        const b2 = fc.pt(fb, S_BACK, Y_BACK);
+        const a3 = [a2[0], underRoof ? roofY(a2[0], a2[2]) - 0.3 : fc.lip(fa) - 0.5, a2[2]];
+        const b3 = [b2[0], underRoof ? roofY(b2[0], b2[2]) - 0.3 : fc.lip(fb) - 0.5, b2[2]];
         const n = [fc.N[0], 0, fc.N[1]];
-        lining.quad(a0, b0, b1, a1, n);
-        lining.quad(a0, b0, b1, a1, mul(n, -1));
+        both(a0, b0, b1, a1, n);
+        both(a1, b1, b2, a2, [0, 1, 0]);
+        both(a2, b2, b3, a3, n);
       }
     }
     if (!detail) continue;

@@ -36,7 +36,7 @@ export function column(kit, f, p, q, size, y0, y1, matOf, levels = LEVELS) {
  *   board: ±1 puts the gate board and the big stencil numerals on the wall beside the door
  *          (toward +axis or −axis); 0 = no board (boards can be placed separately).
  */
-export function gateDoor(kit, f, level, { p, q, axis = 'p', face = 1, y, id, w = 2.4, h = 2.3, t = 0.4, board = 1, wallH = 3.2 }) {
+export function gateDoor(kit, f, level, { p, q, axis = 'p', face = 1, y, id, w = 2.4, h = 2.3, t = 0.4, board = 1, wallH = 3.2, monitor = true }) {
   const along = axis === 'p' ? [1, 0] : [0, 1];
   const across = axis === 'p' ? [0, face] : [face, 0];
   const L = (u, v) => [p + along[0] * u + across[0] * v, q + along[1] * u + across[1] * v]; // u along the wall, v toward the public
@@ -66,7 +66,7 @@ export function gateDoor(kit, f, level, { p, q, axis = 'p', face = 1, y, id, w =
   bx(-0.3, 0.3, d, d + 0.05, y + h + 0.08, y + h + 0.26, 'exitSign');
   if (board) gateBoard(kit, f, level, { p: L(board * (w / 2 + 1.25), 0)[0], q: L(board * (w / 2 + 1.25), 0)[1], dp: across[0], dq: across[1], off: t / 2, y, id, wallH });
   // landscape information monitor on the other side of the door (official Lounge 5 / LEVEL 7 photos)
-  if (board && wallH >= 3.05) {
+  if (board && monitor && wallH >= 3.05) {
     const sd = -board;
     bx(sd * (w / 2 + 0.45), sd * (w / 2 + 1.55), t / 2, t / 2 + 0.06, y + 1.55, y + 2.2, 'steelBlack');
     bx(sd * (w / 2 + 0.49), sd * (w / 2 + 1.51), t / 2 + 0.06, t / 2 + 0.064, y + 1.59, y + 2.16, 'gateMonitor');

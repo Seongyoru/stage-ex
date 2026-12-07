@@ -198,11 +198,14 @@ function level3(kit) {
     signF(kit, C, 3, s34.x + s34.width / 2 + 0.85, rIn + 0.15, y3 + 1.65, 0, 1, 0.62, 0.86, { kind: 'picto', icon: 'stairs', caption: 'LEVEL\n3·4·5' });
     signF(kit, C, 3, s34.x - s34.width / 2 - 1.3, rIn + 0.15, y3 + 1.35, 0, 1, 0.9, 2.0, { kind: 'way', level: 4, name: 'LOCKER WC', dir: Math.PI * 0.75 });
 
-    // escalator portal: red wall with an arched cut-out between the stair-foot column and the rear wall
-    archWall(kit, C, 3, { p: 21.75, q0: 110.0, q1: rs0, y0: y3, y1: c3, open: [CIRC.esc.r0 + 0.2, CIRC.esc.r1 - 0.2], spring: 2.3, t: 0.25 });
-    signF(kit, C, 3, 21.62, 111.1, y3 + 4.4, -1, 0, 0.62, 0.62, { kind: 'picto', icon: 'escalator' });
-    signF(kit, C, 3, 21.62, 112.35, y3 + 4.4, -1, 0, 1.7, 0.62, { kind: 'text', lines: ['LEVEL 5', 'MIDDLE STAND'] });
-    // store between the centre stair core and the junction
+    // escalator portal: red wall with an arched cut-out between the centre stair core and the rear wall
+    // (the escalators run along the rear wall behind the core: official LEVEL 3 map), with its return to the core
+    const esc = CIRC.esc;
+    archWall(kit, C, 3, { p: 21.75, q0: esc.r0 - 0.2, q1: rw, y0: y3, y1: c3, open: [esc.r0 + 0.2, esc.r1 - 0.2], spring: 2.3, t: 0.25 });
+    kit.box(C, 21.875, CIRC.s357.centre[0], esc.r0 - 0.2, esc.r0, y3, c3, 'red', 3);
+    signF(kit, C, 3, 21.62, esc.r0 + 0.9, y3 + 4.4, -1, 0, 0.62, 0.62, { kind: 'picto', icon: 'escalator' });
+    signF(kit, C, 3, 21.62, esc.r0 + 2.15, y3 + 4.4, -1, 0, 1.7, 0.62, { kind: 'text', lines: ['LEVEL 5', 'MIDDLE STAND'] });
+    // store between the centre stair core and the junction (the upper run of the escalators passes through it)
     kit.wall(C, CIRC.s357.centre[1], rs0 + 0.1, xJ(rs0), rs0 + 0.1, y3, c3, 0.2, 'mortarL3', 3);
 
     // --- wing: inner band under the mezzanine ---------------------------------------------------
@@ -249,6 +252,9 @@ function level3(kit) {
     kit.wall(W, ent[0] - 0.1, rs0, ent[0] - 0.1, rw, y3, c3, 0.2, 'mortarL3', 3);
     kit.wall(W, ent[1] + 0.1, rs0, ent[1] + 0.1, rw, y3, c3, 0.2, 'mortarL3', 3);
     kit.box(W, ent[0], ent[1], rs0, rw, y3 + 3.25, c3, 'bulkhead', 3); // lowered lobby ceiling
+    // threshold: the foyer floor runs through the 8.8 m door opening of arena/exterior to the deck paving
+    // (the slab stops at the inner wall face, the deck 0.1-0.5 m outside the outer one)
+    kit.box(W, (ent[0] + ent[1]) / 2 - 4.4, (ent[0] + ent[1]) / 2 + 4.4, rw - 0.02, R.wall + 0.25, y3 - 0.3, y3, 'floorFoyer', 3);
     kit.box(W, (ent[0] + ent[1]) / 2 - 0.35, (ent[0] + ent[1]) / 2 + 0.35, rs0 - 0.05, rs0, y3 + 3.3, y3 + 3.52, 'exitSign', 3);
     signF(kit, W, 3, (ent[0] + ent[1]) / 2, rs0 - 0.001, y3 + 3.95, 0, -1, 4.6, 0.5, { kind: 'text', lines: [s < 0 ? 'NORTH ENTRANCE' : 'SOUTH ENTRANCE'] });
     const dlE = [];
@@ -346,7 +352,10 @@ function level4(kit) {
 
     // balustrades of the mezzanine toward the foyer voids
     const xE = 21.36;
-    kit.rail(C, [[g.inner[1], g.rTop - 0.06, y4], [xE - 0.06, g.rTop - 0.06, y4], [xE - 0.06, rEdge - 0.06, y4], [s34.x - s34.width / 2 - 0.16, rEdge - 0.06, y4], [s34.x - s34.width / 2 - 0.16, rEdge - 16 * s34.going - 0.1, y4], [s34.x + s34.width / 2 + 0.16, rEdge - 16 * s34.going - 0.1, y4], [s34.x + s34.width / 2 + 0.16, rEdge - 0.06, y4], [xJ(rEdge) + 0.3, rEdge - 0.06, y4]], 4);
+    // (two runs: the head of the 3-4 stair, where it lands on the mezzanine, stays open)
+    const head34 = rEdge - 16 * s34.going - 0.1;
+    kit.rail(C, [[g.inner[1], g.rTop - 0.06, y4], [xE - 0.06, g.rTop - 0.06, y4], [xE - 0.06, rEdge - 0.06, y4], [s34.x - s34.width / 2 - 0.16, rEdge - 0.06, y4], [s34.x - s34.width / 2 - 0.16, head34, y4]], 4);
+    kit.rail(C, [[s34.x + s34.width / 2 + 0.16, head34, y4], [s34.x + s34.width / 2 + 0.16, rEdge - 0.06, y4], [xJ(rEdge) + 0.3, rEdge - 0.06, y4]], 4);
     kit.box(C, xE, xJ(rEdge), rEdge - 0.02, rEdge + 0.02, y4 - 0.55, y4 + 0.02, 'bulkhead', 4); // edge fascia
     kit.box(C, xE - 0.02, xE + 0.02, g.rTop, rEdge, y4 - 0.55, y4 + 0.02, 'bulkhead', 4);
     kit.box(C, g.outer[0], xE, g.rTop - 0.02, g.rTop + 0.02, y4 - 0.55, y4 + 0.02, 'bulkhead', 4);

@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { mesh, metricUV } from '../core/geom.js';
 import { mat, emissiveMat } from '../core/materials.js';
 import { TriBuffer, instanced, trs } from './roof/builder.js';
-import { TRUSSES, GALLERIES, bottomY } from './roof/layout.js';
+import { TRUSSES, GALLERIES, bottomY, lidY } from './roof/layout.js';
 import { buildTrusses, buildSecondary, buildPurlins, buildRearBearing } from './roof/trusses.js';
 import { buildCeiling, buildClosures } from './roof/ceiling.js';
 import { buildCatwalks, buildRiggingDeck, RAIL_H } from './roof/catwalks.js';
@@ -96,12 +96,15 @@ export function build(ctx = {}) {
   group.userData.layer = LAYER;
 
   // --- structure ---------------------------------------------------------------------
+  // (steel that would rise above the roof lid of arena/exterior along the flanks is cut there)
   const steel = new TriBuffer();
+  steel.limit = lidY;
   buildTrusses(steel, { low });
   buildRearBearing(steel);
   add(group, steel, M.steel, 'roof trusses (18)');
 
   const secondary = new TriBuffer();
+  secondary.limit = lidY;
   buildSecondary(secondary, { low });
   buildPurlins(secondary, { low });
 
@@ -116,6 +119,7 @@ export function build(ctx = {}) {
   // --- catwalks at truss level -------------------------------------------------------
   const post = metricUV(new THREE.BoxGeometry(0.045, RAIL_H, 0.045).translate(0, RAIL_H / 2, 0));
   const S = { floor: new TriBuffer(), rail: new TriBuffer(), steel: secondary, posts: [], rack: new TriBuffer(), tray: new TriBuffer() };
+  S.rail.limit = lidY;
   buildCatwalks(S);
   add(group, secondary, M.steel2, 'secondary steel (cross frames, bracing, purlins, light carriers)');
   add(group, S.floor, M.grating, 'catwalk gratings');

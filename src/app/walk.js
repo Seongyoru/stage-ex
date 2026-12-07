@@ -1,8 +1,9 @@
 // First-person walking with collision (three-mesh-bvh).
 //
-// Collider: the static meshes of the bowl, structure, hall, precinct and ground layers,
-// merged into one position-only geometry with a bounds tree. Seats and the facade are
-// not part of it. The moving seating gates use their own hinge collision.
+// Collider: the static meshes of the bowl, structure, hall, precinct, ground and exterior
+// layers, merged into one position-only geometry with a bounds tree. Seats are not part of
+// it. The facade (outer walls, glazing, entrance door screens, colonnade) stops the walker
+// but is left out of the sight tests of blocked(). The moving doors use their own hinge collision.
 //
 // Controller: a capsule that covers the body ABOVE step height handles walls, rails and
 // ceilings; the feet follow the floor found by rays cast down from step height, so
@@ -10,7 +11,9 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
-export const COLLIDER_LAYERS = new Set(['bowl', 'structure', 'hall', 'precinct', 'ground']);
+export const COLLIDER_LAYERS = new Set(['bowl', 'structure', 'hall', 'precinct', 'ground', 'exterior']);
+/** Layers that are solid for the walker only: label occlusion and seat sightlines ignore them. */
+const WALK_ONLY_LAYERS = new Set(['exterior']);
 
 const EYE = 1.6;
 const RADIUS = 0.3;
@@ -25,27 +28,30 @@ const MAX_INSTANCED_TRIS = 400000;
 
 /**
  * Merge the given mesh records into one collider geometry (world space) with a BVH.
- * Returns { geometry, bvh, triangles } or null when nothing collides.
+ * Returns { geometry, bvh, triangles, sightVertices } or null when nothing collides; the
+ * vertices from `sightVertices` on belong to the walk-only layers.
  */
 export function buildCollider(records) {
   let total = 0;
+  let sight = 0;
   const parts = [];
   for (const r of records) {
     const o = r.obj;
     const g = o.geometry;
     const pos = g?.attributes?.position;
     if (!pos || o.userData.noCollide) continue;
-    const tris = (g.index ? g.index.count : pos.count) / 3;
+    const walkOnly = WALK_ONLY_LAYERS.has(r.tags?.layer);
+    let tris = (g.index ? g.index.count : pos.count) / 3;
     if (o.isInstancedMesh) {
       if (tris * o.count > MAX_INSTANCED_TRIS) continue;
-      parts.push({ o, g, tris: tris * o.count });
-      total += tris * o.count;
-    } else {
-      parts.push({ o, g, tris });
-      total += tris;
+      tris *= o.count;
     }
+    parts.push({ o, g, tris, walkOnly });
+    total += tris;
+    if (!walkOnly) sight += tris;
   }
   if (total === 0) return null;
+  parts.sort((a, b) => a.walkOnly - b.walkOnly); // walk-only triangles last (the sort is stable)
   const out = new Float32Array(Math.round(total) * 9);
   let k = 0;
   const v = new THREE.Vector3();
@@ -76,7 +82,7 @@ export function buildCollider(records) {
   geometry.setAttribute('position', new THREE.BufferAttribute(out, 3));
   const bvh = new MeshBVH(geometry);
   geometry.boundsTree = bvh;
-  return { geometry, bvh, triangles: Math.round(total) };
+  return { geometry, bvh, triangles: Math.round(total), sightVertices: Math.round(sight) * 3 };
 }
 
 export class Walker {
@@ -138,7 +144,16 @@ export class Walker {
     const dist = ray.direction.length();
     if (dist <= slack) return false;
     ray.direction.multiplyScalar(1 / dist);
-    return !!this.collider.bvh.raycastFirst(ray, THREE.DoubleSide, 0.05, dist - slack);
+    // the BVH reorders the index of the merged soup: a hit's first vertex tells which layer it is from
+    const { bvh, geometry, sightVertices } = this.collider;
+    let near = 0.05;
+    for (let i = 0; i < 48; i++) {
+      const hit = bvh.raycastFirst(ray, THREE.DoubleSide, near, dist - slack);
+      if (!hit) return false;
+      if (!geometry.index || geometry.index.getX(hit.faceIndex * 3) < sightVertices) return true;
+      near = hit.distance + 0.002; // a facade triangle: look on behind it
+    }
+    return false;
   }
 
   /** Height of the walkable floor under (x, z), searching from yTop downward; null when none. */
@@ -147,6 +162,18 @@ export class Walker {
     this._ray.origin.set(x, yTop, z);
     const hit = this.collider.bvh.raycastFirst(this._ray, THREE.DoubleSide, 0, maxDrop);
     return hit ? hit.point.y : null;
+  }
+
+  /**
+   * Floor for the feet: as floorBelow, but a face steeper than 50° is a wall, not a floor (the rear
+   * wall above LEVEL 6 leans outward at 23° from the vertical and would otherwise be climbed like a
+   * stair, as would the raking braces of the foyer). `this._steep` tells that such a face was met.
+   */
+  _floor(x, yTop, z, maxDrop) {
+    this._ray.origin.set(x, yTop, z);
+    const hit = this.collider.bvh.raycastFirst(this._ray, THREE.DoubleSide, 0, maxDrop);
+    this._steep = !!hit && Math.abs(hit.face.normal.y) < 0.643;
+    return hit && !this._steep ? hit.point.y : null;
   }
 
   /** Put the walker at a start point; its feet snap to the floor found below. */
@@ -233,9 +260,9 @@ export class Walker {
       [0, -RADIUS * 0.7],
     ];
     for (let i = 0; i < offs.length; i++) {
-      const y = this.floorBelow(this.pos.x + offs[i][0], top, this.pos.z + offs[i][1], STEP + 0.55);
+      const y = this._floor(this.pos.x + offs[i][0], top, this.pos.z + offs[i][1], STEP + 0.55);
       if (y !== null && (best === null || y > best)) best = y;
-      if (i === 0 && y === null && !this.grounded) break; // falling: one ray is enough
+      if (i === 0 && y === null && !this.grounded && !this._steep) break; // falling: one ray is enough
     }
     if (best !== null && this.vy <= 0.01 && best >= this.pos.y - 0.52) {
       // on the floor: follow it (smoothly on stairs)
@@ -251,7 +278,7 @@ export class Walker {
       this.pos.y += this.vy * dt;
       // do not tunnel through a floor while falling
       if (this.vy < 0) {
-        const y = this.floorBelow(this.pos.x, before + 0.2, this.pos.z, before - this.pos.y + 0.25);
+        const y = this._floor(this.pos.x, before + 0.2, this.pos.z, before - this.pos.y + 0.25);
         if (y !== null && y >= this.pos.y) {
           this.pos.y = y;
           this.vy = 0;

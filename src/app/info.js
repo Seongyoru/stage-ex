@@ -121,7 +121,7 @@ export function aboutContent(attribution = [], failed = []) {
     failed.length
       ? h('p', { class: 'note warn' }, tr("현재 불러오지 못한 모델 부분: {0}", failed.join(', ')))
       : null,
-    h('p', { class: 'note' }, tr("three.js · three-mesh-bvh · Vite로 제작. 외부 서버로 전송되는 데이터는 없습니다.")),
+    h('p', { class: 'note' }, tr("three.js · three-mesh-bvh · Vite로 제작. 공개 사이트(seongyoru.github.io)에 접속하면 방문이 GoatCounter로 익명 집계됩니다. 쿠키는 쓰지 않고, 연 주소와 링크 옵션 · 이전 페이지 · 브라우저와 운영체제 · 언어 · 화면 너비 · 국가(지역)만 집계하며 IP 주소는 저장하지 않습니다. 그 밖에 외부로 나가는 요청은 항공사진 지면을 켰을 때 MLIT 서버에서 받는 지도 타일뿐입니다.")),
   ]);
   return root;
 }

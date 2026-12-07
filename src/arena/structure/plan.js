@@ -19,6 +19,7 @@ export const R = Object.freeze({
   l5Face: 109.8, // concourse face of the centre block band on LEVEL 5 (lines up with the wing back plane)
   l6Front: 104.5, // front of the VIP box rooms (the box balconies in front belong to the bowl)
   l7Gate: 110.25, // back of the vomitory cut of the Upper Stand (back edge of row 10)
+  vipWall: 111.3, // centre line of the VIP corridor wall of LEVEL 6 = rear of the box rooms of arena/bowl
   shaft0: 113.6, // stair and lift shafts: inner face
   shaft1: 117.2, // … outer face
   wall: 118.3, // outer face of the LEVEL 3 wall line (rear facets), 18 m inside the eave edge
@@ -48,7 +49,7 @@ export const GRID_X = [4.27, 12.81, 21.36, 29.9];
 export const ROW_A = R.wall + 0.055; // z = 85.76
 export const ROW_B = 109.8; // z = 77.2
 export const ROW_C = 103.6; // z = 71.0: columns at the foot of the grand stair
-export const ROW_D = 97.6; // z = 65.0: columns at the head of the grand stair, in front of the mural wall
+export const ROW_D = 103.8 - 17 * 0.27 - 0.6; // 98.61, z = 66.0: columns at the head of the grand stair, their faces on its top riser
 /** Wing column lines (lateral a of the colonnade columns, 8.0 m bays). */
 export const GRID_A = [-12.42, -4.42, 3.58, 11.58, 19.58, 27.58];
 
@@ -120,15 +121,17 @@ export { L3_WALL_RING, GLASS_BOX, RC0, RW0, xJ, aJ, C1, W };
 // --- vertical circulation (positions shared by slabs.js and circulation.js) -----------------------
 const RISE_GS = (LEVEL_Y[4] - LEVEL_Y[3]) / 18;
 export const CIRC = Object.freeze({
-  // Red grand stair, LEVEL 3 → 4: 18 risers of 156 mm, 330 mm treads, climbing toward the stage.
-  // Its head landing lies against the hall rear wall (the mural wall, apothem 96.7); the official
-  // LEVEL 3 map draws the stair directly behind the wheelchair platform, between gates 302 / 303.
+  // Red grand stair, LEVEL 3 → 4: 18 risers of 156 mm, 270 mm treads, climbing toward the stage.
+  // Its head landing lies against the hall rear wall (the mural wall, apothem 96.7) and is the
+  // corridor of the official LEVEL 4 map, which passes the head of the stair and joins both
+  // mezzanine arms: 2.5 m deep, 1.3 m clear between the mural wall and the head columns (ROW_D).
+  // The official LEVEL 3 map draws the stair directly behind the wheelchair platform, between gates 302 / 303.
   grand: Object.freeze({
-    rTop: 103.8 - 17 * 0.33, // 98.19 top nosing (edge of the LEVEL 4 landing), z = 65.6
+    rTop: 103.8 - 17 * 0.27, // 99.21 top nosing (edge of the LEVEL 4 landing), z = 66.6
     rFoot: 103.8, // z = 71.2, at the stair-foot columns
     n: 18,
     rise: RISE_GS,
-    going: 0.33,
+    going: 0.27,
     centre: [0, 3.67], // clear between the columns at ±4.27
     inner: [4.87, 8.44], // red side flights
     outer: [8.74, 12.21], // voids with the stairs down to LEVEL 1 (and the 3-4-5 flights above)
@@ -157,19 +160,26 @@ export const CIRC = Object.freeze({
   // Stairs LEVEL 3 → 4 into the mezzanine arms (the other two of the "3-4-5" group).
   s34: Object.freeze({ x: 28.0, width: 2.8, r0: 107.0, n: 17, rise: (LEVEL_Y[4] - LEVEL_Y[3]) / 17, going: 0.3 }),
   // Stair cores LEVEL 3 - 5 - 7 (six): dog-leg, 17 risers per flight, 2 flights per 5.4 m storey.
+  // The two centre cores stand on the hall side of the escalators, as on the official LEVEL 3 and
+  // LEVEL 5 maps (stair box toward the hall, escalator against the entrance wall beside the glass
+  // box): their hall-side wall is on the line of the VIP corridor wall (R.vipWall), and they are
+  // 3.4 m deep with 1.4 m flights so that the escalator pair fits between them and the rear wall.
   s357: Object.freeze({
     wing: [
       [-11.0, -3.0],
       [14.4, 22.4],
     ],
     centre: [22.6, 30.6],
+    centreR: [111.2, 114.6],
     n: 17,
     rise: 2.7 / 17,
     going: 0.27,
     flightW: 1.5,
+    centreFlightW: 1.4,
   }),
-  // Escalators LEVEL 3 ↔ 5: one up / down pair each side, running outward along the rear wall.
-  esc: Object.freeze({ r0: 110.2, r1: 113.5, x0: 22.1, comb0: 23.9, rise: 5.4, run: 5.4 / Math.tan((30 * Math.PI) / 180), x1plate: 2.0 }),
+  // Escalators LEVEL 3 ↔ 5: one up / down pair each side, running outward along the rear wall
+  // (inner face at apothem 117.9), behind the centre stair cores.
+  esc: Object.freeze({ r0: 114.6, r1: 117.9, x0: 22.1, comb0: 23.9, rise: 5.4, run: 5.4 / Math.tan((30 * Math.PI) / 180), x1plate: 2.0 }),
   // Lift cores (5): one on each diagonal beside the stair core nearest the main foyer, one in each
   // flank service zone beside the stage (clear of the recessed opening of the flank facade), one backstage.
   liftWing: [-13.8, -11.0],

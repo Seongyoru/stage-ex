@@ -10,7 +10,7 @@
 // every fog-enabled material fades by radial distance from the diorama centre in
 // addition to a light aerial perspective.
 import * as THREE from 'three';
-import { DIORAMA, L3_WALL_RING, ROOF_OUTLINE, roofY } from '../core/envelope.js';
+import { BACKSTAGE_ROOF_Y, DIORAMA, GLASS_BOX, L3_WALL_RING, LEVEL_Y, ROOF_OUTLINE, Z, roofY } from '../core/envelope.js';
 import { lonLatToWorld } from '../core/frame.js';
 import { SPEC } from '../core/spec.js';
 
@@ -164,14 +164,87 @@ function distToRing(ring, x, z) {
   return best;
 }
 
+// The three rear facets in section, as the exterior module builds them: [height, distance
+// of the outer wall inside the eave tip]. The building widens upward (the Upper Stand rises
+// behind the leaning wall, far beyond the LEVEL 3 wall line): the projecting LEVEL 5 glazed
+// band, the wall leaning out to +31.3, the recessed band, then the soffit up to the column
+// line, where the roof takes over.
+const REAR_SECTION = [
+  [LEVEL_Y[5] - 0.57, 16.4],
+  [SPEC.facade.rearWall.verticalPartTop_m, 16.4],
+  [SPEC.facade.rearWall.inclinedTop_m, 10.8],
+  [SPEC.facade.rearWall.inclinedTop_m, 11.6],
+  [32.5, 11.6],
+  [SPEC.facade.eave.soffitAtColumnLine_m, SPEC.facade.eave.projection_m],
+];
+// roof outline edges; on the rear facets (edges 1-3) the outline is the tip of the eave
+const OUTLINE_EDGES = ROOF_OUTLINE.map(([x, z], i) => {
+  const [bx, bz] = ROOF_OUTLINE[(i + 1) % ROOF_OUTLINE.length];
+  const l = Math.hypot(bx - x, bz - z);
+  return { x, z, dx: (bx - x) / l, dz: (bz - z) / l, rear: i >= 1 && i <= 3 };
+});
+let ringY = NaN;
+let ring = L3_WALL_RING;
+
+/**
+ * Outer wall line of the building at height y (world ring): the LEVEL 3 wall ring below
+ * the LEVEL 5 band, above it the roof outline with the rear facets set in to the wall of
+ * that height, plus the glass box that stands in front of them.
+ */
+function wallRing(y) {
+  if (y < REAR_SECTION[0][0]) return L3_WALL_RING;
+  if (y === ringY) return ring;
+  let i = REAR_SECTION.length - 1;
+  while (i > 1 && y < REAR_SECTION[i - 1][0]) i--;
+  const [y0, s0] = REAR_SECTION[i - 1];
+  const [y1, s1] = REAR_SECTION[i];
+  const s = y >= y1 || y1 === y0 ? s1 : s0 + ((s1 - s0) * (y - y0)) / (y1 - y0);
+  ringY = y;
+  ring = [];
+  for (let k = 0; k < OUTLINE_EDGES.length; k++) {
+    // corner k = the edge before it and the edge after it, both moved inward, intersected
+    const a = OUTLINE_EDGES[(k + OUTLINE_EDGES.length - 1) % OUTLINE_EDGES.length];
+    const b = OUTLINE_EDGES[k];
+    const sa = a.rear ? s : 0;
+    const sb = b.rear ? s : 0;
+    const ax = a.x - a.dz * sa;
+    const az = a.z + a.dx * sa;
+    const t = ((b.x - b.dz * sb - ax) * b.dz - (b.z + b.dx * sb - az) * b.dx) / (a.dx * b.dz - a.dz * b.dx);
+    ring.push([ax + a.dx * t, az + a.dz * t]);
+    if (k === 2 && y <= GLASS_BOX.y1) {
+      const zc = az + a.dz * t;
+      ring.push([GLASS_BOX.halfWidth, zc], [GLASS_BOX.halfWidth, GLASS_BOX.zFront], [-GLASS_BOX.halfWidth, GLASS_BOX.zFront], [-GLASS_BOX.halfWidth, zc]);
+    }
+  }
+  return ring;
+}
+
+/**
+ * Roof surface above (x, z): the raised roof, or one of the low strips beside it (over the
+ * backstage block and, 6 m wide, behind the parapet of each flank wall).
+ */
+function roofTop(x, z) {
+  if (z < Z.raisedRoofStart) return BACKSTAGE_ROOF_Y;
+  const f = OUTLINE_EDGES[0]; // house-right flank, stage end → shoulder (the outline is symmetric)
+  const u = Math.abs(x) - f.x;
+  const v = z - f.z;
+  if (v * f.dx - u * f.dz < 6) {
+    const w = SPEC.facade.flankWalls;
+    const t = Math.min(Math.max((u * f.dx + v * f.dz) / w.length_m, 0), 1);
+    return x > 0 ? lerp(w.southParapetAtStageEnd_m, w.southParapetAtRearCorner_m, t) : lerp(w.northEastParapetAtStageEnd_m, w.northEastParapetAtRearCorner_m, t);
+  }
+  return roofY(x, z);
+}
+
 /**
  * 0 outside the building … 1 well inside it (2 m blend across the wall line). The wall
- * line is the LEVEL 3 outer wall ring; under the eave counts as outside.
+ * line is the outer wall at the camera's own height; under the eave counts as outside.
  */
 export function insideFactor(x, y, z) {
-  if (y > roofY(x, z) + 0.5 || y < -1) return 0;
-  const d = distToRing(L3_WALL_RING, x, z);
-  const signed = pointInRing(L3_WALL_RING, x, z) ? d : -d;
+  if (y > roofTop(x, z) + 0.5 || y < -1) return 0;
+  const r = wallRing(y);
+  const d = distToRing(r, x, z);
+  const signed = pointInRing(r, x, z) ? d : -d;
   return THREE.MathUtils.smoothstep(signed, -1.0, 1.5);
 }
 
@@ -227,8 +300,8 @@ export class Environment {
 
     // Interior work light (house lights): three shadowless directionals + the hemisphere.
     this.fill = [
-      [40, 90, 70, 1.05],
-      [-50, 70, -40, 0.6],
+      [40, 90, 70, 0.8],
+      [-50, 70, -40, 0.55],
       [0, 20, -120, 0.35],
     ].map(([x, y, z, k]) => {
       const d = new THREE.DirectionalLight('#fff6ea', 0);
@@ -366,8 +439,12 @@ export class Environment {
     mixc(this.hemi.groundColor, D.hemiGround, N.hemiGround);
     const hemiOut = lerp(D.hemi, N.hemi, n);
     this.hemi.color.lerp(a.set('#ffffff'), house).lerp(a.set('#7f8fd0'), inside * show * 0.8);
-    this.hemi.groundColor.lerp(a.set('#a9a39b'), house);
-    this.hemi.intensity = lerp(lerp(hemiOut, 1.8, inside * (1 - this.openT * (1 - n) * 0.5)), 0.16, inside * show);
+    this.hemi.groundColor.lerp(a.set('#b3ada4'), house);
+    this.hemi.intensity = lerp(lerp(hemiOut, 2.1, inside * (1 - this.openT * (1 - n) * 0.5)), 0.16, inside * show);
+    // The house light is the field of downlights under the roof, which hangs in front of the
+    // stands: its sky half leans toward the stage, so seat fronts get the same share as the
+    // floors (a hemisphere casts no highlight on the sealed floors, a directional would).
+    this.hemi.position.set(0, 1, -house);
 
     for (const d of this.fill) d.intensity = d.userData.k * house;
 

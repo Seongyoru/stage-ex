@@ -8,6 +8,12 @@ const EPS = 1e-9;
 export class TriBuffer {
   constructor() {
     this.p = [];
+    /**
+     * Optional height limit (x, z) → highest level this buffer may reach at a plan point; roof.js
+     * sets it to layout.lidY, the shell of arena/exterior. Members swept into the buffer are cut
+     * where they would rise above it, boxes are lowered.
+     */
+    this.limit = null;
   }
   get triangles() {
     return this.p.length / 9;
@@ -31,6 +37,41 @@ export class TriBuffer {
     const dot = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
     if (dot >= 0) this.quad(a, b, c, d);
     else this.quad(a, d, c, b);
+  }
+
+  /** Longest part of the member p0 → p1 whose section corners (offsets off) stay under this.limit, or null. */
+  cutToLimit(p0, p1, off) {
+    const at = (k) => [p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k];
+    const under = (k) => {
+      const [x, y, z] = at(k);
+      for (const o of off) if (y + o[1] > this.limit(x + o[0], z + o[2])) return false;
+      return true;
+    };
+    if (under(0) && under(1)) return [p0, p1];
+    const N = 32;
+    let best = null;
+    let start = -1;
+    for (let i = 0; i <= N + 1; i++) {
+      const ok = i <= N && under(i / N);
+      if (ok && start < 0) start = i;
+      if (!ok && start >= 0) {
+        if (!best || i - 1 - start > best[1] - best[0]) best = [start, i - 1];
+        start = -1;
+      }
+    }
+    if (!best) return null;
+    // refine both ends toward the neighbouring sample that is above the limit
+    const refine = (inside, outside) => {
+      for (let j = 0; j < 12; j++) {
+        const m = (inside + outside) / 2;
+        if (under(m)) inside = m;
+        else outside = m;
+      }
+      return inside;
+    };
+    const k0 = best[0] === 0 ? 0 : refine(best[0] / N, (best[0] - 1) / N);
+    const k1 = best[1] === N ? 1 : refine(best[1] / N, (best[1] + 1) / N);
+    return k1 - k0 < 1e-3 ? null : [at(k0), at(k1)];
   }
 
   /**
@@ -74,14 +115,16 @@ export class TriBuffer {
     const ty = fz * lx - fx * lz;
     const tz = fx * ly - fy * lx;
     const n = section.length;
+    const off = section.map(([s, t]) => [lx * s + tx * t, ly * s + ty * t, lz * s + tz * t]);
+    if (this.limit) {
+      const cut = this.cutToLimit(p0, p1, off);
+      if (!cut) return;
+      [p0, p1] = cut;
+    }
     const a = new Array(n);
     const b = new Array(n);
     for (let i = 0; i < n; i++) {
-      const s = section[i][0];
-      const t = section[i][1];
-      const ox = lx * s + tx * t;
-      const oy = ly * s + ty * t;
-      const oz = lz * s + tz * t;
+      const [ox, oy, oz] = off[i];
       a[i] = [p0[0] + ox, p0[1] + oy, p0[2] + oz];
       b[i] = [p1[0] + ox, p1[1] + oy, p1[2] + oz];
     }
@@ -100,6 +143,10 @@ export class TriBuffer {
 
   /** Axis-aligned box from min corner to max corner. */
   aabb(x0, y0, z0, x1, y1, z1) {
+    if (this.limit) {
+      y1 = Math.min(y1, this.limit(x0, z0), this.limit(x1, z0), this.limit(x0, z1), this.limit(x1, z1));
+      if (y1 - y0 < 1e-3) return;
+    }
     const p = (x, y, z) => [x, y, z];
     this.quad(p(x0, y1, z0), p(x0, y1, z1), p(x1, y1, z1), p(x1, y1, z0)); // top (+y)
     this.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y0, z1), p(x0, y0, z1)); // bottom

@@ -151,7 +151,11 @@ export function junctionSpec(C, W, side) {
   sp.holes = [];
   if (sp.va !== null) {
     const a0 = apoAtBis(sp.va, hw / 2);
-    const a1 = apoAtBis(sp.vb, hw / 2);
+    // Middle Stand: the soffit is still below the tunnel ceiling where the box ends square (its sides
+    // meet the back of the centre stand there, the corner of the two back edges lies hw * TAN_H further).
+    // The corner piece in between is the mouth of the tunnel: the soffit is cut on to the back edge.
+    sp.mouth = sp.vb >= sp.end - 1e-6;
+    const a1 = apoAtBis(sp.vb, sp.mouth ? hw : hw / 2);
     const cc = (hw - VOM_WALL / 2) / COS_H;
     for (const S of [C, W]) {
       for (const kk of ['lo', 'hi']) {
@@ -321,6 +325,15 @@ export function buildVomitory(soup, M, sp) {
     vqv(bkW, F, uL, uR, end, cEnd, tTop, 1);
     vqv(bkW, F, uL, iL, end, sp.floorBottom(end), cEnd, 1);
     vqv(bkW, F, iR, uR, end, sp.floorBottom(end), cEnd, 1);
+  }
+  // mouth of a junction tunnel (see junctionSpec): ceiling of the corner piece between the square end
+  // of the box and the two back edges of the stands, with a fascia up to the roof slab along those
+  // edges (the floor and the wall on the wing side are arena/structure's)
+  if (sp.mouth) {
+    const tip = [uc, end + notch];
+    tri(bkC, P(F, uL, ceilBox, end), P(F, uR, ceilBox, end), P(F, tip[0], ceilBox, tip[1]), 0, -1, 0);
+    vq(bkW, F, uL, end, tip[0], tip[1], ceilBox, tTop, ceilBox, tTop, -notch, hw);
+    vq(bkW, F, uR, end, tip[0], tip[1], ceilBox, tTop, ceilBox, tTop, notch, hw);
   }
   // black rail on the parapet
   const yr = pTop + 0.07;

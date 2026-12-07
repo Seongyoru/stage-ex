@@ -88,6 +88,7 @@ export function railing(S, pts, openings = [], postSpacing = 1.55, height = RAIL
     const n = Math.max(1, Math.ceil((d1 - d0) / postSpacing));
     for (let j = 0; j <= n; j++) {
       const P = at(d0 + ((d1 - d0) * j) / n);
+      if (S.rail.limit && P[1] + height > S.rail.limit(P[0], P[2])) continue; // above the roof lid
       S.posts.push(trs(P[0], P[1], P[2], 0, 1, height / RAIL_H, 1));
     }
   }

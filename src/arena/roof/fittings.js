@@ -14,6 +14,7 @@ import {
   bottomY,
   insideHall,
   overDeck,
+  lidY,
 } from './layout.js';
 import { lightLines } from './trusses.js';
 import { LONG_X, TRANS_Z, FLOOR_OFF } from './catwalks.js';
@@ -39,6 +40,7 @@ export function absorberMatrices() {
           if (!insideHall(x - 0.95, z, 0.45) || !insideHall(x + 0.95, z, 0.45)) continue;
           const acrossWalk = TRANS_Z.some((tz) => Math.abs(tz - z) < 1.0);
           const top = ceilingY(x, z) - PURLIN_D - 0.45;
+          if (top > lidY(x - 0.95, z) || top > lidY(x + 0.95, z)) continue; // above the roof lid along the flanks
           const clear = top - ABSORBER.h - bottomY(x, z);
           if (clear < (alongWalk || acrossWalk ? headroom : 1.1)) continue;
           out.push(trs(x, top - ABSORBER.h / 2, z));
