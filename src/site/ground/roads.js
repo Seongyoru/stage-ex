@@ -47,6 +47,10 @@ export function buildRoads(M) {
   const walk = new Soup();
   const kerb = new Soup();
   const medianTop = new Soup();
+  // fall from the back of a sidewalk to the venue's paving: its width, and the level it ends at
+  // (just under that paving, top 0.05, so the two meet in a clean line)
+  const FALL_W = 1.4;
+  const FALL_Y = 0.03;
   const bandWidthAt = (r, s, side, sw) => {
     // widest band that stays off every other carriageway, sampled outward from the kerb
     const half = r.w / 2;
@@ -122,6 +126,17 @@ export function buildRoads(M) {
         // paving and the back edge down to the ground
         (median ? medianTop : walk).quad([a1[0], a1[2] + up, a1[1]], [b1[0], b1[2] + up, b1[1]], [b2[0], b2[2] + up, b2[1]], [a2[0], a2[2] + up, a2[1]], 0, 1, 0);
         (median ? kerb : walk).quad([a2[0], a2[2], a2[1]], [b2[0], b2[2], b2[1]], [b2[0], b2[2] + up, b2[1]], [a2[0], a2[2] + up, a2[1]], nx, 0, nz);
+        // where the band backs onto the venue's own paving, which lies lower, run the paving down
+        // to it in a gentle fall instead of leaving a step all along the boundary
+        if (!median && a2[2] < 0.01 && b2[2] < 0.01) {
+          const ta = pt(a, half + wa + 0.9);
+          const tb = pt(b, half + wb + 0.9);
+          if (inSite(ta[0], ta[1]) && inSite(tb[0], tb[1])) {
+            const a3 = pt(a, half + wa + FALL_W);
+            const b3 = pt(b, half + wb + FALL_W);
+            walk.quad([a2[0], up, a2[1]], [b2[0], up, b2[1]], [b3[0], FALL_Y, b3[1]], [a3[0], FALL_Y, a3[1]], 0, 1, 0);
+          }
+        }
       }
     }
   }
