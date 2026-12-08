@@ -132,7 +132,8 @@ function northGate(bag, rails) {
   // solid base under the flights (toilets are behind the white wall at ground level)
   const zf = g.zTop + pp.depth;
   bag.add(M('precinct.concrete'), box((g.x0 + g.x1) / 2, 0.02, (g.zTop + zf) / 2, g.x1 - g.x0, 0.04, zf - g.zTop), 1);
-  // door of the ground-floor toilets in the stringer wall (photo B8)
+  // door of the men's toilets in the stringer wall (official precinct map; the women's are on
+  // the other side of the stair, see NGATE.wcDoor in layout.js)
   bag.add(M('precinct.darkMetal'), box(g.wcDoor.x, 1.1, g.wcDoor.z, 0.06, 2.2, 1.4), 1);
 
   // pale granite forecourt with a dark diagonal joint grid between the stair foot and the sidewalk
@@ -174,10 +175,31 @@ function northGate(bag, rails) {
   }
   bag.add(M('precinct.forecourtGrid'), grid.build(), 1);
 
-  // garden between the podium wall and the sidewalk (house-left of the stair)
-  const gz = (x) => 127.3 + 0.0 * x;
-  const bed = [[g.x0 - 0.5, gz(0)], [g.x0 - 0.5, fz0 - 6.2], [fx0 - 0.2, fz0 - 6.2], [fx0 - 0.2, fz1 - 4.3], [-14, 133.4], ...gardenEdge()];
-  bag.add(M('precinct.planting'), prism(bed, 0.05, 0.38, { bottom: false }), 1);
+  // garden between the podium wall and the sidewalk (house-left of the stair). A paved spur
+  // runs through it from the forecourt up to the door of the men's toilets: the official
+  // precinct map draws a ground-level strip through the planting that meets the stair wall at
+  // their leader dot. Its line here (straight from the door to the forecourt) is this model's.
+  const gz0 = 127.3; // the bed starts clear of the landing notch wall
+  const gz1 = fz0 - 6.2; // its edge toward the forecourt beside the stair
+  const xw = g.x0 - 0.4; // face of the stringer wall
+  const xb = g.x0 - 0.5; // edge of the bed along that wall
+  const half = 0.95;
+  const aim = [fx0 + 1.4, fz0 - 6];
+  const len = Math.hypot(aim[0] - xw, aim[1] - g.wcDoor.z);
+  const pd = [(aim[0] - xw) / len, (aim[1] - g.wcDoor.z) / len]; // along the spur, away from the door
+  const pn = [pd[1], -pd[0]]; // toward the stair foot
+  const lo = [xw - pn[0] * half, g.wcDoor.z - pn[1] * half]; // a point on the edge away from the stair foot
+  const hi = [xw + pn[0] * half, g.wcDoor.z + pn[1] * half]; // a point on the edge toward it
+  const atX = (p, x) => [x, p[1] + (pd[1] * (x - p[0])) / pd[0]];
+  const atZ = (p, z) => [p[0] + (pd[0] * (z - p[1])) / pd[1], z];
+  // (both edges of the spur meet the stair wall beyond the start of the bed)
+  const spur = [atX(lo, xw), atX(hi, xw), atZ(hi, fz0 - 6), atZ(lo, fz0 - 6)];
+  bag.add(M('precinct.forecourt'), prism(spur, 0.05, 0.09, { bottom: false }), 1);
+  const bed = [[xb, gz0], atX(lo, xb), atZ(lo, gz1), [fx0 - 0.2, gz1], [fx0 - 0.2, fz1 - 4.3], [-14, 133.4], ...gardenEdge()];
+  const planting = M('precinct.planting');
+  bag.add(planting, prism(bed, 0.05, 0.38, { bottom: false }), 1);
+  // the corner of the bed between the spur, the stair wall and the forecourt
+  bag.add(planting, prism([atX(hi, xb), [xb, gz1], atZ(hi, gz1)], 0.05, 0.38, { bottom: false }), 1);
 }
 /** Outer edge of the planted strip along the north ramp's podium wall (toward the house-left side). */
 function gardenEdge() {

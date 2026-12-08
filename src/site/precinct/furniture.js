@@ -101,7 +101,8 @@ function computeSlots() {
     add('street_tree', [x, z], 0.05, rnd(i, 3) * Math.PI * 2);
   });
   // specimen trees of the garden beside the North Gate stair (photos B8, T2)
-  for (const [x, z] of [[-1.5, 130.5], [-9.5, 129.8], [1.5, 136.5], [-20, 124.5], [-27.5, 119.2]]) add('street_tree', [x, z], 0.3, rnd(x | 0, 9) * 6);
+  // (the third stands in the bed beside the forecourt, clear of the paved spur to the toilets)
+  for (const [x, z] of [[-1.5, 130.5], [-9.5, 129.8], [-3.0, 137.5], [-20, 124.5], [-27.5, 119.2]]) add('street_tree', [x, z], 0.3, rnd(x | 0, 9) * 6);
   return s;
 }
 

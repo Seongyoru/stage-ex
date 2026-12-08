@@ -163,9 +163,12 @@ wc('wc-7w-L', 7, tr('여성 화장실 · 게이트 {0} 사이', '702–703'), { 
 wc('wc-7w-R', 7, tr('여성 화장실 · 게이트 {0} 사이', '710–711'), { women: 8 });
 wc('wc-7m-L', 7, tr('남성 화장실 · 게이트 {0} 사이', '705–706'), { men: 4 });
 wc('wc-7m-R', 7, tr('남성 화장실 · 게이트 {0} 사이', '707–708'), { men: 4 });
-// outside (official precinct map); the first two are the ones open before the doors (FAQ)
+// outside (official precinct map); those under the North Gate stair and on Arena Street are the
+// ones open before the doors (FAQ). The map marks the women's and the men's toilets under the
+// stair separately, one on each side of it: one item each.
 items.push(
-  { id: 'wc-north-gate', cat: 'toilet', kind: 'toilet', group: 'out', level: 1, indoor: false, label: null, name: tr('야외 화장실 · North Gate 계단 아래'), where: tr('지상 1층'), stalls: { women: 10, men: 4 }, beforeDoors: true, more: tr('개장 전에도 이용할 수 있는 화장실 · 공식 지도에는 여성 · 남성 화장실이 계단 주변의 서로 다른 두 곳에 표시되어 있습니다'), src: 'terrace', moreSrc: 'faq' },
+  { id: 'wc-north-gate-w', cat: 'toilet', kind: 'toilet', group: 'out', level: 1, indoor: false, label: null, name: tr('야외 여성 화장실 · North Gate 계단 아래'), where: tr('지상 1층'), stalls: { women: 10 }, beforeDoors: true, more: tr('개장 전에도 이용할 수 있는 화장실 · 공식 지도의 표시 위치: 계단에서 Bay Tent · P1 주차장 쪽 옆'), src: 'terrace', moreSrc: 'faq' },
+  { id: 'wc-north-gate-m', cat: 'toilet', kind: 'toilet', group: 'out', level: 1, indoor: false, label: null, name: tr('야외 남성 화장실 · North Gate 계단 아래'), where: tr('지상 1층'), stalls: { men: 4 }, beforeDoors: true, more: tr('개장 전에도 이용할 수 있는 화장실 · 공식 지도의 표시 위치: 계단에서 정원(슬로프) 쪽 옆'), src: 'terrace', moreSrc: 'faq' },
   { id: 'wc-out-S', cat: 'toilet', kind: 'toilet', group: 'out', level: 3, indoor: false, label: null, name: tr('야외 화장실 · South Entrance 쪽'), where: 'Arena Street', stalls: { women: 4, men: 2 }, beforeDoors: true, more: tr('개장 전에도 이용할 수 있는 화장실'), src: 'terrace', moreSrc: 'faq' },
   { id: 'wc-out-shop', cat: 'toilet', kind: 'accessible', group: 'out', level: null, indoor: false, label: null, name: tr('K-Arena Shop 건물 화장실'), where: 'Music Terrace', detail: tr('휠체어 우선 화장실(기저귀 교환대) 2 · 남녀 공용 1 (지도 표기)'), accessible: true, src: 'terrace' },
 );
@@ -278,7 +281,7 @@ const INFO = {
       {
         title: tr('야외'),
         rows: [
-          { k: tr('North Gate 계단 아래'), v: stallText({ women: 10, men: 4 }), note: tr('지상 1층'), src: 'terrace' },
+          { k: tr('North Gate 계단 아래'), v: stallText({ women: 10, men: 4 }), note: tr('지상 1층 · 계단 양옆에 여성 · 남성이 따로 있음'), src: 'terrace' },
           { k: tr('South Entrance 쪽'), v: stallText({ women: 4, men: 2 }), note: tr('Arena Street · 흡연실 옆'), src: 'terrace' },
           { k: tr('K-Arena Shop 건물'), v: tr('휠체어 우선 화장실(기저귀 교환대) 2 · 남녀 공용 1 (지도 표기)'), note: 'Music Terrace', src: 'terrace' },
         ],
@@ -294,7 +297,7 @@ const INFO = {
     ],
     gaps: [
       tr('소변기 수와 세면대 수는 공개되어 있지 않습니다.'),
-      tr('3D 모델에서 K-Arena Shop 건물은 겉모양만 있고, 매장과 화장실은 아직 없습니다. 그곳의 표시는 공식 지도를 읽어 옮긴 대략적인 위치입니다.'),
+      tr('North Gate 계단 아래 여성 화장실과 K-Arena Shop 건물의 매장 · 화장실은 3D 모델에 아직 없습니다. 그곳의 표시는 공식 지도를 읽어 옮긴 대략적인 위치입니다.'),
     ],
     sources: ['floor', 'terrace', 'faq'],
   },

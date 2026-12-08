@@ -56,6 +56,48 @@ export function lengthInsideArena(a, b) {
   return (t1 - t0) * Math.hypot(dx, dy, dz);
 }
 
+/**
+ * Length (m) of the straight line a→b that runs inside a prism: a convex plan ring
+ * [[x, z], …] (either winding) extruded from y0 to y1. Same clipping as lengthInsideArena.
+ */
+export function lengthInsidePrism(a, b, ring, y0, y1) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dz = b.z - a.z;
+  const n = ring.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += ring[i][0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * ring[i][1];
+  const s = area < 0 ? -1 : 1; // the left normal of an edge points inward when the area is positive
+  for (let i = 0; i < n; i++) {
+    const [x0, z0] = ring[i];
+    const [x1, z1] = ring[(i + 1) % n];
+    const nx = -(z1 - z0) * s;
+    const nz = (x1 - x0) * s;
+    const num = nx * (a.x - x0) + nz * (a.z - z0);
+    const den = nx * dx + nz * dz;
+    if (Math.abs(den) < 1e-9) {
+      if (num < 0) return 0;
+      continue;
+    }
+    const t = -num / den;
+    if (den > 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 >= t1) return 0;
+  }
+  if (Math.abs(dy) < 1e-9) {
+    if (a.y < y0 || a.y > y1) return 0;
+  } else {
+    const ta = (y0 - a.y) / dy;
+    const tb = (y1 - a.y) / dy;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+    if (t0 >= t1) return 0;
+  }
+  return (t1 - t0) * Math.hypot(dx, dy, dz);
+}
+
 function centroid(ring) {
   let x = 0;
   let z = 0;

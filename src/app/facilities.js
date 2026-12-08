@@ -30,6 +30,9 @@ const KIND_ICON = { locker: 'locker', cloak: 'cloak', toilet: 'toilet', accessib
 const EYE = 1.6;
 /** Distance in front of a place (m, along its `facing`) of the point tested for being behind the arena. */
 const FRONT = 3;
+/** A place in the open precinct is not marked from further away than FLAT_FROM (m) when the line of sight to it rises less than FLAT_SLOPE (sine: about 10°). */
+const FLAT_FROM = 70;
+const FLAT_SLOPE = 0.17;
 
 export function facilityIcon(def) {
   return KIND_ICON[def.kind] || def.cat;
@@ -77,6 +80,8 @@ export class Facilities {
     this.clipPlane = null;
     /** Optional (from: Vector3, to: Vector3) => boolean: true when an outdoor place lies behind the building. */
     this.behind = null;
+    /** Optional (from: Vector3, to: Vector3) => boolean: true when a solid neighbour of the building stands in the line of sight. */
+    this.blocked = null;
     this.onPick = null;
     this.dirty = true;
     /** Screen boxes of the markers shown, for the label layer to keep clear of. */
@@ -327,6 +332,18 @@ export class Facilities {
       // the markers of the places inside are off too, and a door of the far flank would float on
       // the wall in front of the viewer.
       if (ok && !inside && !sel && !d.indoor && (!it.plan || outdoorPick) && c.level === null && this.behind?.(cam.position, it.front)) ok = false;
+      // nothing is marked through a neighbouring building (the hotel, the office tower): a marker
+      // seen through one of them reads as a place on its wall. The test is at the marker itself,
+      // not at the open space in front of the place: a door in a wall of such a building is
+      // marked from the side of that wall only, or round the corner it would sit on the next wall.
+      if (ok && !inside && !sel && this.blocked?.(cam.position, it.top)) ok = false;
+      // a place in the open precinct seen from far away at a flat angle: decks, stairs and trees
+      // stand in between (the tests above only know the big volumes), and its marker would hang
+      // on whatever is in front. Such a place is marked from the air, or from nearby.
+      if (ok && !inside && !sel && !d.indoor && !it.plan && c.level === null) {
+        const far = cam.position.distanceTo(it.top);
+        if (far > FLAT_FROM && cam.position.y - it.top.y < far * FLAT_SLOPE) ok = false;
+      }
       if (!ok) {
         this._hide(it);
         continue;

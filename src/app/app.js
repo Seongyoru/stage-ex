@@ -11,7 +11,7 @@ import { Environment } from './environment.js';
 import { CameraRig } from './rig.js';
 import { Visibility, moduleVisible } from './visibility.js';
 import { Section } from './section.js';
-import { Labels, builtinLabels, lengthInsideArena, normalise as normaliseLabels } from './labels.js';
+import { Labels, builtinLabels, lengthInsideArena, lengthInsidePrism, normalise as normaliseLabels } from './labels.js';
 import { Facilities } from './facilities.js';
 import { Walker, buildCollider, COLLIDER_LAYERS, WALK_RADIUS } from './walk.js';
 import { resolveSeat, adjacentSeat, adjacentRow, seatPose, pickSeat, makeSeatMarker, findSpecialSeat, isSpecial } from './seats.js';
@@ -128,6 +128,9 @@ export class App {
     this.facilities.clipPlane = this.section.plane;
     // like the labels: what stands outside behind the arena is not marked through it
     this.facilities.behind = (from, to) => lengthInsideArena(from, to) > 16;
+    // nor through the solid neighbours a site module names (OCCLUDERS: the hotel, the office tower)
+    this.occluders = [];
+    this.facilities.blocked = (from, to) => this.occluders.some((o) => lengthInsidePrism(from, to, o.ring, o.y0, o.y1) > 1);
     this.facilities.onPick = (id) => this.selectFacility(id);
     // the wheel keeps zooming the view while the pointer is over a marker
     this.facRoot.addEventListener('wheel', (e) => {
@@ -177,6 +180,7 @@ export class App {
     }
 
     this.labels.add(builtinLabels());
+    this.occluders = [...this.modules.values()].flatMap((m) => (m.status === 'ok' && m.mod?.OCCLUDERS) || []);
     this.facilities.resolve(this.modules);
     this.ui.buildLayerList();
     this.ui.setStatus(this.failedModules(), this.missingModules());

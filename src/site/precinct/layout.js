@@ -170,8 +170,24 @@ export const NGATE = {
 };
 NGATE.r = Y_PLAZA / NGATE.n;
 NGATE.zFoot = NGATE.zTop + (NGATE.n - 2) * NGATE.t + NGATE.landing;
-// door of the ground-floor toilets under the stair, in its house-left stringer wall (photo B8)
-NGATE.wcDoor = { x: NGATE.x0 - 0.42, z: NGATE.zTop + 2.4 };
+// Ground-floor toilets under the stair (operator FAQ: "under the North Gate stairs"). Where they
+// are is the operator's precinct map (k-arena.com/shopguide, terrace_map_pc.png):
+//  - two leader dots tagged 1F, one on each long side of the stair, opposite each other at
+//    about 0.75 of the way from the street end up to the plaza. Men (x4) on the house-left side,
+//    where a ground-level paved strip through the planting runs up to the stair wall; women
+//    (x10) on the house-right side, the side of the Bay Tent and of the P1 car park dot;
+//  - its Ground Floor inset (the one for shop 8) draws a walled block under the upper part of
+//    the stair with a break in the wall on the Bay Tent side at 0.57-0.67 of the run; the 2023
+//    vector version of the same inset (mt_pic_map_01.svg) has the matching break in the other
+//    side wall and a partition down the middle of the block.
+// The doors stand at those breaks (0.62). The map is a diagram: good to about 3 m.
+NGATE.wcZ = NGATE.zFoot - 0.62 * (NGATE.zFoot - NGATE.zTop);
+// men: door in the house-left stringer wall
+NGATE.wcDoor = { x: NGATE.x0 - 0.42, z: NGATE.wcZ };
+// women: in the wall on the house-right side, under the plaza deck (not built: the model has
+// no passage there between the stair and the ground-floor shop; the point is on the far face
+// of the brick wall that stands in its place)
+NGATE.wcDoorW = { x: NGATE.x1 + 0.6, z: NGATE.wcZ };
 
 // House-left front: the Arena Deck edge follows the continuation of the house-left eave line.
 export const JOG_T = -11.1; // station of the jog beside the North lift tower
