@@ -170,6 +170,14 @@ export const NGATE = {
 };
 NGATE.r = Y_PLAZA / NGATE.n;
 NGATE.zFoot = NGATE.zTop + (NGATE.n - 2) * NGATE.t + NGATE.landing;
+// The landing "notch" of the plaza at the stair head on the house-left side (x from the north
+// end of the Big Steps to the stair): its edge toward the garden. The north ramp leaves it
+// through its house-left side.
+NGATE.zNotch = 126.8;
+// The brick wall under the plaza edge stands this far behind the edge line (the white edge beam
+// overhangs it): beside the stair its face is at xBrick, where the treads end.
+NGATE.brickBack = 0.28;
+NGATE.xBrick = NGATE.x1 + NGATE.brickBack;
 // Ground-floor toilets under the stair (operator FAQ: "under the North Gate stairs"). Where they
 // are is the operator's precinct map (k-arena.com/shopguide, terrace_map_pc.png):
 //  - two leader dots tagged 1F, one on each long side of the stair, opposite each other at
@@ -241,6 +249,18 @@ export const LIFT_N = { t: JOG_T, len: 7.0, off0: 3.5, off1: 8.5, top: 12.6 };
 export const LIFT_E = ll([139.6311799, 35.4651885]);
 export const LIFT_S = { a0: 45.5, a1: 49.0, b0: -39.0, b1: -35.5 };
 export const LIFT_W = { a: 75.5, b: 16.5 };
+
+// West Gate. K Tower side (hotel frame): the stair along the tower's north face starts at aTop and
+// runs between bS (the face itself) and bN; a landing joins its head to the plaza edge.
+// Other side of the city footbridge: the head of the second stair lies on the plaza edge, from
+// stair2[0] to stair2[1] metres past the corner of the outline on which the footbridge lands.
+export const WGATE = Object.freeze({ aTop: 91.5, bS: KTOWER.b1, bN: KTOWER.b1 + 4.0, stair2: Object.freeze([3.75, 6.85]), railIn: 0.12 });
+// East Gate: the head of the stair lies on the end edge of the Arena Deck, from head[0] to head[1]
+// metres from the last prow point.
+export const EGATE = Object.freeze({ head: Object.freeze([0.5, 3.3]) });
+// Small stair from the south terrace up to the Arena Deck: its head lies on the deck edge along the
+// hotel's east face line (a = 0), between these stations b; its handrails stand railIn inside its flanks.
+export const HSTAIR = Object.freeze({ b0: -38.4, b1: -HILTON.eastBlockDepth - 0.3, railIn: 0.15 });
 
 // --- deck outlines -------------------------------------------------------------------------------------
 const W_B = L3_WALL_RING[8];
@@ -333,8 +353,8 @@ export const PLAZA_RING = [
   [NGATE.x1, 141.0],
   [NGATE.x1, NGATE.zTop],
   [NGATE.x0, NGATE.zTop],
-  [NGATE.x0, 126.8],
-  [STEPS.xNorth, 126.8],
+  [NGATE.x0, NGATE.zNotch],
+  [STEPS.xNorth, NGATE.zNotch],
   [STEPS.xNorth, STEPS.zTop + STEPS.depth],
   // foot of the Big Steps at the bend (mitre)
   (() => {
@@ -384,6 +404,21 @@ export const SITE_LL = [
   [139.6284957, 35.4639933],
 ];
 export const SITE_RING = SITE_LL.map(ll);
+
+// Back edge of the raised public sidewalk of the perimeter road along the North Gate side of
+// the site, x ascending. It is what the ground module builds there (site/ground/roads.js: the
+// road ribbon with its 3 m sidewalk), traced from that geometry to about 1 cm. The surveyed
+// boundary (SITE_RING) runs up to 0.6 m further out, under that sidewalk. The forecourt, the
+// garden bed and the bollards of the North Gate end at this line: trace it again when the
+// ground bake changes (the sidewalk then cuts across them, or a strip of bare ground shows).
+export const NORTH_WALK = Object.freeze([[-44, 113.16], [-19, 129.68], [3.25, 142.57], [24, 152.45], [36, 157.51]]);
+/** z of NORTH_WALK at x. */
+export function northWalkZ(x) {
+  const w = NORTH_WALK;
+  let i = 0;
+  while (i < w.length - 2 && x > w[i + 1][0]) i++;
+  return w[i][1] + ((w[i + 1][1] - w[i][1]) * (x - w[i][0])) / (w[i + 1][0] - w[i][0]);
+}
 
 // Surveyed trees inside the Music Terrace site (OSM natural=tree, research/geo/site-context.geojson
 // kind "trees", converted with lonLatToWorld; site/ground leaves these to this module): world [x, z].

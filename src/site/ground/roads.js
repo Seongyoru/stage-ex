@@ -193,7 +193,10 @@ export function buildRoads(M) {
     const pts = densify(unflat(p.pts), 6, (x, z) => nearDeck(x, z));
     const secs = sections(pts);
     const cls = soups[p.cls] ? p.cls : 'path';
-    ribbon(soups[cls], secs, -p.w / 2, p.w / 2, yOf[cls], (k, mx, mz) => !inSite(mx, mz));
+    // (public steps that run into the site are stairs of the precinct, which builds them itself:
+    // no flat ribbon is drawn for a piece of them that touches the site)
+    const clear = cls === 'steps' ? (k) => !inSite(secs[k].x, secs[k].z) && !inSite(secs[k + 1].x, secs[k + 1].z) : () => true;
+    ribbon(soups[cls], secs, -p.w / 2, p.w / 2, yOf[cls], (k, mx, mz) => !inSite(mx, mz) && clear(k));
   }
 
   const add = (soup, material, name, cast = false) => {

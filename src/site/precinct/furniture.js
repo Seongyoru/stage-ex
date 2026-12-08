@@ -9,10 +9,10 @@ import { GLASS_BOX, Z } from '../../core/envelope.js';
 import { ARENA_STREET, flankPoint } from '../../core/arenaStreet.js';
 import { merge, metricUV, box, cylinder } from '../../core/geom.js';
 import { M, E } from './mats.js';
-import { Bag, Tris, beam, instanced, lbox, frame, pointInRing, stairProfile, trs, tube } from './kit.js';
+import { Bag, Tris, beam, distToRing, instanced, lbox, frame, pointInRing, stairProfile, trs, tube } from './kit.js';
 import { blockText, textWidth, rnd } from './facade.js';
 import {
-  ARENA_DECK_RING, BAY_TENT, FACET_L, FACET_R, H, HF, JOG_T, LIFT_E, LIFT_N, LIFT_S, LIFT_W, NGATE, P, PF, PLAZA_RING, SITE_TREES, STEPS, Y_DECK, Y_PLAZA,
+  ARENA_DECK_RING, BAY_TENT, FACET_L, FACET_R, H, HF, JOG_T, LIFT_E, LIFT_N, LIFT_S, LIFT_W, NGATE, NORTH_WALK, P, PF, PLAZA_RING, SITE_TREES, STEPS, TDECK, Y_DECK, Y_PLAZA, northWalkZ,
 } from './layout.js';
 import { VISION } from './hilton.js';
 
@@ -35,25 +35,30 @@ function computeSlots() {
   for (const t of [50]) add('lamp_post', FACET_L.at(t, 4.0), D, rotL);
   add('lamp_post', FACET_L.at(JOG_T + 9, 1.0), D, rotL);
   for (const x of [8, 24, 40]) add('lamp_post', [x, STEPS.zTop + STEPS.depth + 2.0], Pz); // foot of the Big Steps
-  add('lamp_post', [15, 131], Pz);
+  add('lamp_post', [NGATE.x1 + 1.4, 131], Pz); // on the plaza beside the North Gate stair (it stood over the flight)
   add('lamp_post', [29.5, 127.5], Pz);
   for (const [a, b] of [[12, 9], [28, 9], [44, 11], [66, 12], [80, 5], [66, -2], [61, 19]]) add('lamp_post', H(a, b), Pz, HF.rotY);
-  add('lamp_post', [NGATE.x0 - 1.6, NGATE.zFoot + 2.5], 0.09);
-  add('lamp_post', [NGATE.x1 + 1.5, NGATE.zFoot + 3.5], 0.09);
+  // foot of the North Gate stair, on the forecourt: at the end of the stringer wall (clear of the
+  // public sidewalk and of the street tree beside it), and in front of the brick wall of the
+  // plaza, 1 m clear of its edge line, banner arm along the wall
+  add('lamp_post', [NGATE.x0 - 1.1, NGATE.zFoot + 0.8], 0.09);
+  add('lamp_post', [NGATE.x1 + 0.5, NGATE.zFoot + 3.7], 0.09, -1.137);
 
   // --- totems and digital signage pillars -------------------------------------------------------
   add('totem', [4.2, STEPS.zTop - 1.6], D);
   add('totem', [-25.5, GLASS_BOX.zFront + 2.4], D);
   add('totem', [25.5, GLASS_BOX.zFront + 2.4], D);
-  add('totem', FACET_L.at(JOG_T + 2.5, 1.2), D, rotL);
+  // against the North lift tower, between the head of the north ramp and the lift door, facing the
+  // deck (it stood on the centre line of the ramp 2.5 m past its head, in front of the lift door)
+  add('totem', FACET_L.at(JOG_T + 1.3, LIFT_N.off0 - 0.2), D, rotL + Math.PI);
   add('totem', FACET_L.at(48.5, 6.5), D, rotL);
   add('totem', [NGATE.x1 + 1.2, NGATE.zTop - 1.0], Pz);
   add('totem', H(27.2, -34.2), Pz, HF.rotY + Math.PI);
-  add('totem', [NGATE.x1 + 2.6, NGATE.zFoot + 1.2], 0.09, Math.PI);
+  add('totem', [NGATE.x1 + 1.37, NGATE.zFoot + 5.6], 0.09, 1.975); // 0.9 m in front of the plaza edge line, facing the forecourt
   // two portrait screens side by side at the south end of the Big Steps (photo T8)
   add('signage_pillar', H(9.4, 4.6), Pz, HF.rotY);
   add('signage_pillar', H(10.6, 4.6), Pz, HF.rotY);
-  add('signage_pillar', H(86.0, 7.5), Pz, HF.rotY + Math.PI / 2);
+  add('signage_pillar', H(84.2, 9.4), Pz, HF.rotY + Math.PI / 2); // past the head of the second West Gate stair, not in its walking line
   add('signage_pillar', H(33.0, 2.6), Pz, HF.rotY);
 
   // --- benches, planters -------------------------------------------------------------------------
@@ -69,18 +74,31 @@ function computeSlots() {
   for (const a of [7.6, 14.8, 22.0]) add('planter', P(a, -1.6), Pz, PF.rotY);
 
   // --- bollards --------------------------------------------------------------------------------------
-  for (let k = 0; k < 4; k++) add('bollard', H(89.6 - k * 0.9 * 0.47 - 0.9, 3.9 + k * 1.75 + 0.8), Pz);
+  // West Gate: four across the mouth of the city footbridge, 1.2 m onto its deck (the old row ran
+  // off the plaza: two stood in the air over the second stair, one in the bridge girder)
+  {
+    const [a, b] = TDECK.line;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    for (const o of [-2.1, -0.7, 0.7, 2.1]) add('bollard', [a[0] + d[0] * 1.2 - d[1] * o, a[1] + d[1] * 1.2 + d[0] * o], Pz + 0.03);
+  }
   for (const t of [21.4, 29.6]) add('bollard', FACET_L.at(t, 9.3), 0.05);
-  for (let x = NGATE.x0 + 1; x <= NGATE.x1 + 6; x += 3.2) add('bollard', [x, NGATE.zFoot + 7.6], 0.09);
+  // North Gate: a row on the forecourt along the back of the public sidewalk, 0.8 m behind it
+  // (the street runs at 25 degrees to the stair: a row square to the stair stood partly on the
+  // sidewalk, on the kerb and in the carriageway, and its last bollard under the plaza)
+  for (let x = NGATE.x0; x <= NGATE.x1 + 0.5; x += 2.72) add('bollard', [x, northWalkZ(x) - 0.86], 0.09);
 
   // (The outdoor coin lockers are not on the entrance facets: they stand in rooms off Arena Street,
   // the walk along the flanks and round the stage end, see arena/exterior/arenaStreet.js.)
 
   // --- crowd barriers in front of the Main Entrance ---------------------------------------------
-  for (let x = -20.9; x <= 21; x += 2.2) if (Math.abs(x) > 1.5) add('crowd_barrier', [x, GLASS_BOX.zFront + 1.5], D);
+  // (clear of the tactile guide strip that runs along the doors 1.6 m in front of them, and of
+  // the strip that comes up from the Big Steps at x 2.4)
+  for (let x = -20.9; x <= 21; x += 2.2) if (Math.abs(x) > 1.5 && Math.abs(x - 3.3) > 0.1) add('crowd_barrier', [x, GLASS_BOX.zFront + 2.4], D);
 
   // --- Bay Tent surroundings: flag poles, monument letters, kitchen cars ------------------------
-  for (let k = 0; k < 3; k++) add('flag_pole', [BAY_TENT.cx + BAY_TENT.len / 2 + 2.6 + k * 1.3, BAY_TENT.cz - 3.2], Pz);
+  // (flags square to the row: the poles are 1.3 m apart and a flag is 1.5 m long)
+  for (let k = 0; k < 3; k++) add('flag_pole', [BAY_TENT.cx + BAY_TENT.len / 2 + 2.6 + k * 1.3, BAY_TENT.cz - 3.2], Pz, Math.PI / 2);
   add('monument_letters', [BAY_TENT.cx, BAY_TENT.cz - BAY_TENT.depth / 2 - 3.0], Pz, 0); // readable from the Big Steps side
   for (const a of [7.5, 14.5, 21.5]) add('kitchen_car', P(a, -7.5), Pz, PF.rotY);
 
@@ -95,14 +113,19 @@ function computeSlots() {
   // --- trees on the site (surveyed positions that are not under a deck) ----------------------------
   // The survey (OpenStreetMap, 2015) predates the building: trees inside the building line, under
   // Arena Street or so close to it that their crown would stand in the walk are left out.
-  SITE_TREES.forEach(([x, z], i) => {
+  SITE_TREES.forEach(([x, z0], i) => {
+    // (a tree surveyed on the back edge of the public sidewalk of the North Gate side stands just
+    // behind it, in the garden: its trunk was half in the sidewalk's edge)
+    const onWalk = x > NORTH_WALK[0][0] && x < NORTH_WALK[NORTH_WALK.length - 1][0] && Math.abs(z0 - northWalkZ(x)) < 0.4;
+    const z = onWalk ? northWalkZ(x) - 0.4 : z0;
     if (pointInRing(x, z, ARENA_DECK_RING) || pointInRing(x, z, PLAZA_RING)) return;
+    if (distToRing(x, z, ARENA_DECK_RING) < 3) return; // under the East Gate stair, which runs along the outside of the deck
     if (nearArenaStreet(x, z)) return;
     add('street_tree', [x, z], 0.05, rnd(i, 3) * Math.PI * 2);
   });
   // specimen trees of the garden beside the North Gate stair (photos B8, T2)
-  // (the third stands in the bed beside the forecourt, clear of the paved spur to the toilets)
-  for (const [x, z] of [[-1.5, 130.5], [-9.5, 129.8], [-3.0, 137.5], [-20, 124.5], [-27.5, 119.2]]) add('street_tree', [x, z], 0.3, rnd(x | 0, 9) * 6);
+  // (the third stands clear of the paved spur to the toilets and of the surveyed tree at [-4.2, 137.9])
+  for (const [x, z] of [[-1.5, 130.5], [-9.5, 129.8], [-2.8, 134.4], [-20, 124.5], [-27.5, 119.2]]) add('street_tree', [x, z], 0.3, rnd(x | 0, 9) * 6);
   return s;
 }
 
@@ -246,12 +269,12 @@ export function buildFurniture(bag, rails, ctx) {
       return pts[pts.length - 1][1];
     };
     const x = STEPS.xNorth + 0.2; // centre of the cheek wall, which stands in front of the deck wall
-    const n = 9;
+    const n = 10; // even: both ends come down to the wall
     const len = STEPS.depth - 0.4;
     let prev = null;
     for (let k = 0; k <= n; k++) {
       const d = 0.2 + (len * k) / n;
-      const pt = [x, yAt(d) + 0.25 + (k % 2 === 0 ? 0.12 : 1.25), STEPS.zTop + d];
+      const pt = [x, yAt(d) + 0.25 + (k % 2 === 0 ? 0.055 : 1.25), STEPS.zTop + d]; // (low vertices rest on the wall top)
       if (prev) bag.add(M('precinct.redSteel'), tube(prev, pt, 0.055, 8), 3);
       prev = pt;
     }

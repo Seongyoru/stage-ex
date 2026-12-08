@@ -6,12 +6,12 @@ import { ARENA_STREET, flankDir, flankPoint } from '../../core/arenaStreet.js';
 import { M, E } from './mats.js';
 import { Tris, distToRing, dist2, lbox, offsetPolyline, pointInRing, unit2, frame, place } from './kit.js';
 import {
-  ARENA_DECK_RING, COLUMNS, DECK_FL, DECK_OFF_L, DECK_S1, FACET_L, FACET_R, H, HF, HILTON, JOG_T, KTOWER, L3_WALL_RING, LIFT_N, NGATE, P, PLAZA_HOLES, PLAZA_RING, PROW, RAMP_E, RAMP_KNEE, SITE_RING, STEPS, STREET_END_S, WEST, Y_DECK, Y_PLAZA, facetColumnT, WALL_OFF, COL_OFF,
+  ARENA_DECK_RING, COLUMNS, DECK_FL, DECK_OFF_L, DECK_S1, EGATE, FACET_L, FACET_R, H, HF, HILTON, HSTAIR, JOG_T, KTOWER, L3_WALL_RING, LIFT_N, NGATE, P, PLAZA_HOLES, PLAZA_RING, PROW, RAMP_E, RAMP_KNEE, SITE_RING, STEPS, STREET_END_S, WEST, WGATE, Y_DECK, Y_PLAZA, facetColumnT, WALL_OFF, COL_OFF,
 } from './layout.js';
 
 export const SLAB = 0.45; // structural depth of the deck slabs
 export const KERB = 0.15; // upstand along free edges
-const FASCIA = 1.15; // depth of the white edge beam below the walking surface
+export const FASCIA = 1.15; // depth of the white edge beam below the walking surface
 
 // --- small plan helpers ---------------------------------------------------------------------
 /** Parameters t where the line p + t·d crosses the ring (sorted). */
@@ -65,23 +65,31 @@ function edgeWall(a, b, y0, y1, thick, ring) {
   if (!pointInRing(mid[0] + n[0] * 0.25, mid[1] + n[1] * 0.25, ring)) n = [-n[0], -n[1]];
   return box(mid[0] + (n[0] * thick) / 2, (y0 + y1) / 2, mid[1] + (n[1] * thick) / 2, len + 0.0, y1 - y0, thick, Math.atan2(-d[1], d[0]));
 }
-/** Point moved toward the inside of a ring by `inset` (for rails that stand behind an edge). */
+/**
+ * Path along ring edges moved toward the inside of the ring by `inset` (for rails that stand behind
+ * an edge): every point ends up `inset` behind each of the two edges that meet at it, an end point
+ * behind its one edge. The inner side of an edge is found the way edgeWall finds it, so that a rail
+ * always stands on the wall of its own edge.
+ */
 function insetPath(points, ring, inset) {
   const out = [];
-  for (let i = 0; i < points.length; i++) {
+  const last = points.length - 1;
+  for (let i = 0; i <= last; i++) {
     const p = points[i];
-    const prev = points[Math.max(0, i - 1)];
-    const next = points[Math.min(points.length - 1, i + 1)];
-    const d = unit2(prev, next);
-    let n = [-d[1], d[0]];
-    if (!pointInRing(p[0] + n[0] * 0.3, p[1] + n[1] * 0.3, ring)) n = [-n[0], -n[1]];
-    // at corners the two adjacent insets differ; a mitre factor keeps the offset about constant
-    const d0 = unit2(prev, p);
-    const d1 = unit2(p, next);
-    const cosHalf = Math.sqrt(Math.max(0.25, (1 + d0[0] * d1[0] + d0[1] * d1[1]) / 2));
-    out.push([p[0] + (n[0] * inset) / cosHalf, p[1] + (n[1] * inset) / cosHalf]);
+    const n0 = edgeInward(points[Math.max(0, i - 1)], points[Math.max(1, i)], ring);
+    const n1 = edgeInward(points[Math.min(last - 1, i)], points[Math.min(last, i + 1)], ring);
+    // (mitre; capped where the path doubles back more sharply than 120 degrees)
+    const k = inset / Math.max(0.5, 1 + n0[0] * n1[0] + n0[1] * n1[1]);
+    out.push([p[0] + (n0[0] + n1[0]) * k, p[1] + (n0[1] + n1[1]) * k]);
   }
   return out;
+}
+/** The point `a` behind one edge (inward normal n0) and `b` behind the other (n1) of the corner p. */
+function cornerInset(p, n0, a, n1, b) {
+  const c = n0[0] * n1[0] + n0[1] * n1[1];
+  const u = (a - b * c) / (1 - c * c);
+  const v = (b - a * c) / (1 - c * c);
+  return [p[0] + n0[0] * u + n1[0] * v, p[1] + n0[1] * u + n1[1] * v];
 }
 
 /** Square opening for a column, aligned with its facet. */
@@ -119,6 +127,8 @@ export const NRAMP = (() => {
   return {
     base, normals, inner, outer, mid, yKnee,
     // stations: foot, knee, start of top landing, top
+    // (basePts: the same stations on the deck edge line, where the deck's wall stands)
+    basePts: [base[0], base[1], flatPt(base), base[2]],
     innerPts: [inner[0], inner[1], flatPt(inner), inner[2]],
     outerPts: [outer[0], outer[1], flatPt(outer), outer[2]],
     ys: [Y_PLAZA, yKnee, Y_DECK, Y_DECK],
@@ -161,7 +171,14 @@ export function buildDecks(bag, rails, ctx) {
   };
   const edgeBeam = (pts, { y0 = Y_DECK - FASCIA, y1 = Y_DECK + KERB, thick = 0.35, material = fascia, rail = true, level = 3 } = {}) => {
     for (let i = 0; i < pts.length - 1; i++) bag.add(material, edgeWall(pts[i], pts[i + 1], y0, y1, thick, ring), level);
+    for (const g of cornerFills(pts, ring, thick, y0, y1)) bag.add(material, g, level);
     if (rail) rails.run(insetPath(pts, ring, thick / 2).map((p) => [p[0], y1, p[1]]), { h: 1.1 - KERB + 0.05, level });
+  };
+  // Fascia across the head of a stair that leaves the deck over its edge: the top is hidden under the
+  // paving, and the face stands 1 cm behind the edge line, which is where the stair's top riser is.
+  const headFascia = (p, q) => {
+    const n = edgeInward(p, q, ring);
+    bag.add(fascia, edgeWall(p, q, Y_DECK - FASCIA, Y_DECK - 0.01, 0.35, ring).translate(n[0] * 0.01, 0, n[1] * 0.01), 3);
   };
   // south edge: the outer edge of Arena Street runs straight on past the building to the hotel. Its
   // white fascia and kerb continue at the same depth and width; the walk's tall screen (arena/exterior)
@@ -171,24 +188,44 @@ export function buildDecks(bag, rails, ctx) {
     const sEdge = [STREET_END_S[1], DECK_S1];
     bag.add(fascia, edgeWall(sEdge[0], sEdge[1], st.fascia.y0, Y_DECK, st.kerb.w, ring), 3);
     bag.add(concrete, edgeWall(sEdge[0], sEdge[1], Y_DECK, Y_DECK + st.kerb.h, st.kerb.w, ring), 3);
+    // The edge from that corner back to the hotel carries the head of the small stair down to the
+    // south terrace (stairs.js). Kerb and railing stop at the stair's flanks; across the head only
+    // the fascia runs through, under the paving.
+    const sA = H(0, HSTAIR.b0);
+    const sB = H(0, HSTAIR.b1);
+    const thick = 0.35;
+    // (the walk's kerb already fills the corner itself: the deck's kerb starts beside it)
+    const sU = unit2(DECK_S1, sA);
+    edgeBeam([[DECK_S1[0] + sU[0] * st.kerb.w, DECK_S1[1] + sU[1] * st.kerb.w], sA], { thick, rail: false });
+    headFascia(sA, sB);
+    edgeBeam([sB, H(0, -HILTON.eastBlockDepth)], { thick });
+    // one railing round the corner: on the centre line of the walk's kerb, then of the deck's
     const rail0 = flankPoint(1, st.flank.southScreenTo, st.flank.out - st.kerb.w / 2);
-    const rail1 = insetPath([sEdge[0], DECK_S1, H(0, -HILTON.eastBlockDepth)], ring, st.kerb.w / 2)[1];
-    rails.run([rail0, rail1].map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.1 - KERB + 0.05, level: 3 });
-    edgeBeam([DECK_S1, H(0, -HILTON.eastBlockDepth)]);
+    const rail1 = cornerInset(DECK_S1, edgeInward(sEdge[0], sEdge[1], ring), st.kerb.w / 2, edgeInward(DECK_S1, sA, ring), thick / 2);
+    // (it turns out to the deck's edge 0.15 m before the stair, onto the head of the railing that
+    // goes down the stair's cheek wall, stairs.js)
+    const sC = H(0, HSTAIR.b0 - 0.15);
+    const rail2 = insetPath([DECK_S1, sC], ring, thick / 2)[1];
+    rails.run([rail0, rail1, rail2, sC].map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.1 - KERB + 0.05, level: 3 });
   }
   // house-left diagonal: jog → edge outside the Arena Tent → prow → East Gate end
   const leftEdge = seq(FACET_L.at(JOG_T, DECK_OFF_L), DECK_FL);
   // (the North lift tower stands on the first 7 m of this edge)
   const afterLift = FACET_L.at(JOG_T + LIFT_N.len, DECK_OFF_L);
-  edgeBeam([afterLift, ...leftEdge.slice(1, -1)]);
-  // East Gate end of the deck (perpendicular to the flank): stair head, see stairs.js. It stops at
-  // the outer edge of Arena Street (DECK_FL): the walk passes inside it, flush with the deck.
-  bag.add(fascia, edgeWall(leftEdge[leftEdge.length - 2], DECK_FL, Y_DECK - FASCIA, Y_DECK + KERB, 0.35, ring), 3);
-  // (the railing stops 6 cm short of that edge: its last post must not stand in the kerb line of the walk)
+  // East Gate end of the deck (perpendicular to the flank), from the last prow point in to the outer
+  // edge of Arena Street (DECK_FL: the walk passes inside it, flush with the deck). The head of the
+  // East Gate stair (stairs.js) lies on this edge: kerb and railing stop on both sides of the head,
+  // across it only the fascia runs through, under the paving.
   const egA = leftEdge[leftEdge.length - 2];
-  const egD = unit2(DECK_FL, egA);
-  const egEnd = [DECK_FL[0] + egD[0] * 0.06, DECK_FL[1] + egD[1] * 0.06];
-  rails.run(insetPath([egA, egEnd], ring, 0.18).map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.0, level: 3 });
+  const egU = unit2(egA, DECK_FL);
+  const egAt = (s) => [egA[0] + egU[0] * s, egA[1] + egU[1] * s];
+  const [eg0, eg1] = EGATE.head.map(egAt);
+  edgeBeam([afterLift, ...leftEdge.slice(1, -1), eg0]);
+  headFascia(eg0, eg1);
+  edgeBeam([eg1, DECK_FL], { rail: false });
+  // (the railing stops 6 cm short of the walk: its last post must not stand in the kerb line of the walk)
+  const egEnd = egAt(dist2(egA, DECK_FL) - 0.06);
+  rails.run(insetPath([eg1, egEnd], ring, 0.175).map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.1 - KERB + 0.05, level: 3 });
 
   // --- retaining edges toward the lower levels ---------------------------------------------
   // north end of the Big Steps: retaining wall of the Arena Deck, from the top nosing of the
@@ -217,8 +254,13 @@ export function buildDecks(bag, rails, ctx) {
     railLine[0] = [railLine[0][0] - 0.2, railLine[0][1]];
     rails.run(railLine.map((p) => [p[0], top, p[1]]), { h: 1.0, level: 3 });
   }
-  // jog beside the North lift: short return of the edge beam
-  bag.add(fascia, edgeWall(FACET_L.at(JOG_T, 2.9), FACET_L.at(JOG_T, LIFT_N.off0), Y_DECK - FASCIA, Y_DECK + KERB, 0.35, ring), 3);
+  // jog beside the North lift: return of the edge beam from the ramp's parapet to the lift
+  // tower, with a railing (the 0.7 m between the parapet rail and the tower had none)
+  {
+    const jogIn = 0.2 + NGATE.rampW;
+    bag.add(fascia, edgeWall(FACET_L.at(JOG_T, jogIn), FACET_L.at(JOG_T, LIFT_N.off0), Y_DECK - FASCIA, Y_DECK + KERB, 0.35, ring), 3);
+    rails.run([FACET_L.at(JOG_T + 0.175, jogIn + 0.15), FACET_L.at(JOG_T + 0.175, LIFT_N.off0 - 0.03)].map((p) => [p[0], Y_DECK + KERB, p[1]]), { h: 1.0, level: 3 });
+  }
   // hotel side: wall above the slope that runs along the hotel's east face, and above the plaza
   {
     const a = RAMP_E.wallA;
@@ -233,10 +275,14 @@ export function buildDecks(bag, rails, ctx) {
       t.quad([inn[i][0], Y_DECK, inn[i][1]], [inn[i + 1][0], Y_DECK, inn[i + 1][1]], [inn[i + 1][0], top, inn[i + 1][1]], [inn[i][0], top, inn[i][1]], [-WEST[0], 0, -WEST[1]]);
     }
     bag.add(concrete, t.build(), 3);
-    rails.run([H(a - 0.18, STEPS.southB - 0.2), H(a - 0.18, RAMP_E.bTop + 1.6)].map((p) => [p[0], top, p[1]]), { h: 1.0, level: 3 });
     // south end of the Big Steps (leg 2): cheek wall closing the deck toward the plaza
-    bag.add(concrete, edgeWall(H(a, STEPS.southB), H(0, STEPS.southB), Y_PLAZA - 0.3, top, 0.35, ring), 3);
-    rails.run([H(a - 0.1, STEPS.southB + 0.18), H(-0.1, STEPS.southB + 0.18)].map((p) => [p[0], top, p[1]]), { h: 1.0, level: 3 });
+    const cb = STEPS.southB;
+    bag.add(concrete, edgeWall(H(a, cb), H(0, cb), Y_PLAZA - 0.3, top, 0.35, ring), 3);
+    // The outline turns away from the deck here, so the two walls, each on the inner side of its own
+    // edge, leave the corner square between them open: a block closes it, and one railing runs round
+    // the corner on it (two separate railings left 0.4 m open above the plaza).
+    bag.add(concrete, prism([H(a, cb), H(a - 0.35, cb), H(a - 0.35, cb + 0.35), H(a, cb + 0.35)], Y_DECK, top), 3);
+    rails.run([H(-0.1, cb + 0.18), H(a - 0.18, cb + 0.18), H(a - 0.18, RAMP_E.bTop + 1.6)].map((p) => [p[0], top, p[1]]), { h: 1.0, level: 3 });
   }
 
   // --- paving pattern: dark bands on the column grid ---------------------------------------
@@ -303,6 +349,7 @@ export function buildDecks(bag, rails, ctx) {
   bag.add(soffit, prism(pr, Y_PLAZA - SLAB, Y_PLAZA, { holes: PLAZA_HOLES, top: false, sides: false }), 1);
   const pEdge = (pts, { rail = true, y0 = Y_PLAZA - FASCIA, y1 = Y_PLAZA + KERB, material = fascia, thick = 0.35 } = {}) => {
     for (let i = 0; i < pts.length - 1; i++) bag.add(material, edgeWall(pts[i], pts[i + 1], y0, y1, thick, pr));
+    for (const g of cornerFills(pts, pr, thick, y0, y1)) bag.add(material, g);
     if (rail) rails.run(insetPath(pts, pr, thick / 2).map((p) => [p[0], y1, p[1]]), { h: 1.0 });
   };
   const pi = (p) => pr.findIndex((q) => Math.abs(q[0] - p[0]) < 1e-6 && Math.abs(q[1] - p[1]) < 1e-6);
@@ -316,19 +363,24 @@ export function buildDecks(bag, rails, ctx) {
   };
   // north-west edge: beside the North Gate stair, round the Bay Tent corner, to the pavilion
   pEdge(pseq(P(2.3, 14.35), [NGATE.x1, NGATE.zTop + 0.0]).reverse());
-  // west of the pavilion to the West Gate (opening 7 m wide where the city deck lands)
+  // west of the pavilion to the West Gate: the kerb and its railing end in line with the railing of
+  // the second stair (stairs.js), whose head lies on this edge next to the landing of the city deck
   const wg = H(89.1, 3.4);
   const wgIn = H(84.3, 12.5);
   const wgDir = unit2(wg, wgIn);
-  const gateEnd = [wg[0] + wgDir[0] * 7.0, wg[1] + wgDir[1] * 7.0];
+  const gateAt = WGATE.stair2[1] - WGATE.railIn;
+  const gateEnd = [wg[0] + wgDir[0] * gateAt, wg[1] + wgDir[1] * gateAt];
   pEdge([P(27.0, 13.9), H(58.5, 20.5), H(68.1, 24.2), H(84.3, 12.5), gateEnd]);
   // (K Tower side of the West Gate: stair head, see stairs.js)
   // south side: terraces along the towers
   // (gaps: head of the South Gate slope at a 26-28.5, the South lift at a 45.4-49.1)
+  // (it starts at the foot of the cheek wall of the small stair from the deck, whose railing it
+  // carries on; in the two gaps the fascia runs through 1 cm under the paving, not in its plane,
+  // and at the South Gate stair it stops 5 mm short of the concrete face beside the flight)
   pEdge([H(4.2, -38.7), H(25.9, -38.7)]);
-  bag.add(fascia, edgeWall(H(25.9, -38.7), H(28.5, -38.7), Y_PLAZA - FASCIA, Y_PLAZA, 0.35, pr));
+  bag.add(fascia, edgeWall(H(25.9, -38.7), H(28.495, -38.7), Y_PLAZA - FASCIA, Y_PLAZA - 0.01, 0.35, pr));
   pEdge([H(44.0, -35.3), H(45.4, -35.3)]);
-  bag.add(fascia, edgeWall(H(45.4, -35.3), H(49.1, -35.3), Y_PLAZA - FASCIA, Y_PLAZA, 0.35, pr));
+  bag.add(fascia, edgeWall(H(45.4, -35.3), H(49.1, -35.3), Y_PLAZA - FASCIA, Y_PLAZA - 0.01, 0.35, pr));
   pEdge([H(49.1, -35.3), H(52.8, -35.3), H(52.8, -37.5), H(62.7, -37.5), H(62.7, -39.8), H(102, -39.8), H(102, KTOWER.b0)]);
 
   // paving bands of the plaza: Hilton grid, running north from the piers and across
@@ -337,7 +389,9 @@ export function buildDecks(bag, rails, ctx) {
   for (let a = 0; a <= 101; a += HILTON.bay) clippedStrips(pb, H(a, 0), [HF.vx, HF.vz], pr, PLAZA_HOLES, 0.6, yP, { tMin: -39, tMax: 60 });
   for (const b of [6.0, 13.8, 21.6]) clippedStrips(pb, H(0, b), [HF.ux, HF.uz], pr, PLAZA_HOLES, 0.6, yP, { tMin: -2, tMax: 95 });
   // bands parallel to the Big Steps on the Music Terrace Stage side
-  for (const z of [STEPS.zTop + STEPS.depth + 1.2, 131.5, 139.0, 146.5]) clippedStrips(pb, [0, z], [1, 0], pr, PLAZA_HOLES, 0.6, yP, { tMin: 1.5, tMax: 52 });
+  // (the band at z 146.5 ends before the corner of the outline east of the Bay Tent: a strip is
+  // clipped on its centre line only, and its stub beyond that corner stuck out over the edge)
+  for (const z of [STEPS.zTop + STEPS.depth + 1.2, 131.5, 139.0, 146.5]) clippedStrips(pb, [0, z], [1, 0], pr, PLAZA_HOLES, 0.6, yP, { tMin: 1.5, tMax: z > 146 ? 47.7 : 52 });
   bag.add(M('precinct.paverBand'), pb.build());
   const pt = new Tris();
   {
@@ -366,9 +420,12 @@ function buildNorthRamp(bag, rails) {
   const t = new Tris();
   const w = new Tris();
   const n = r.innerPts.length;
+  // The paving runs up to the face of the deck's wall (the deck edge line). The handrail stands
+  // 0.2 m in front of that wall, on innerPts: paving that stopped there left a slot 0.2 m wide
+  // open to the ground along the whole ramp, with the posts on its brink.
   for (let i = 0; i < n - 1; i++) {
-    const a = r.innerPts[i];
-    const b = r.innerPts[i + 1];
+    const a = r.basePts[i];
+    const b = r.basePts[i + 1];
     const c = r.outerPts[i + 1];
     const d = r.outerPts[i];
     t.quad([a[0], r.ys[i], a[1]], [b[0], r.ys[i + 1], b[1]], [c[0], r.ys[i + 1], c[1]], [d[0], r.ys[i], d[1]], [0, 1, 0]);
@@ -503,14 +560,15 @@ function buildPodium(bag, ctx) {
   const q0 = [NGATE.x1, NGATE.zTop];
   const q1 = [NGATE.x1, 141.0];
   const q2 = PLAZA_RING[PLAZA_RING.findIndex((p) => Math.abs(p[0] - NGATE.x1) < 1e-6 && Math.abs(p[1] - 141.0) < 1e-6) - 1];
-  bag.add(brick, edgeWall(q0, q1, 0, yP, 0.3, PLAZA_RING).translate(0.28, 0, 0), 1);
-  bag.add(brick, shifted(edgeWall(q1, q2, 0, yP, 0.3, PLAZA_RING), q1, q2, 0.28), 1);
+  bag.add(brick, edgeWall(q0, q1, 0, yP, 0.3, PLAZA_RING).translate(NGATE.brickBack, 0, 0), 1);
+  bag.add(brick, shifted(edgeWall(q1, q2, 0, yP, 0.3, PLAZA_RING), q1, q2, NGATE.brickBack), 1);
   const q3 = PLAZA_RING[PLAZA_RING.findIndex((p) => p === q2) - 1];
   // showroom front: dark glass in a black frame under a white beam, with slim white posts
   bag.add(M('precinct.shopGlass'), shifted(edgeWall(q2, q3, 0.15, yP, 0.12, PLAZA_RING), q2, q3, 0.5), 1);
   const dq = unit2(q2, q3);
   const lq = dist2(q2, q3);
-  for (let s = 0; s <= lq + 0.01; s += lq / 5) {
+  // (posts from the second one: the brick wall's end closes the front at q2)
+  for (let s = lq / 5; s <= lq + 0.01; s += lq / 5) {
     const p = [q2[0] + dq[0] * s, q2[1] + dq[1] * s];
     const inn = edgeInward(q2, q3, PLAZA_RING);
     bag.add(M('precinct.darkMetal'), box(p[0] + inn[0] * 0.5, (0.15 + yP) / 2, p[1] + inn[1] * 0.5, 0.12, yP - 0.15, 0.2, Math.atan2(-dq[1], dq[0])), 1);
@@ -533,6 +591,24 @@ function buildPodium(bag, ctx) {
       bag.add(colM, cylinder(a[0] + d[0] * s + inn[0] * 0.7, a[1] + d[1] * s + inn[1] * 0.7, 0, yP, 0.3, 12), 1);
     }
   }
+}
+/**
+ * Fillers for the wedges that two edge walls leave open at a re-entrant corner of the ring: each
+ * wall lies on the inner side of its own edge, so where the outline turns away from the inside
+ * they do not meet, and the corner post of the railing would stand over paving, not on the kerb.
+ */
+function cornerFills(pts, ring, thick, y0, y1) {
+  const out = [];
+  const m = insetPath(pts, ring, thick);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const n0 = edgeInward(pts[i - 1], p, ring);
+    const n1 = edgeInward(p, pts[i + 1], ring);
+    const d1 = unit2(p, pts[i + 1]);
+    if (d1[0] * n0[0] + d1[1] * n0[1] > -0.02) continue; // straight on, or a corner where the walls overlap
+    out.push(prism([p, [p[0] + n0[0] * thick, p[1] + n0[1] * thick], m[i], [p[0] + n1[0] * thick, p[1] + n1[1] * thick]], y0, y1));
+  }
+  return out;
 }
 function edgeInward(a, b, ring) {
   const d = unit2(a, b);

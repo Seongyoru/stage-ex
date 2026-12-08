@@ -309,9 +309,12 @@ export class Railings {
   }
   /**
    * path: [[x, y, z], ...] floor points (y = walking surface under the rail).
-   * opts: h rail height, spacing baluster pitch, post pitch, kerb height under the bottom rail.
+   * opts: h rail height, spacing baluster pitch, post pitch, kerb height under the bottom rail,
+   * sink: how far the posts reach below the path. On a stair the path is the pitch line through
+   * the nosings, and a post between two nosings would end above its tread: one riser of sink
+   * takes every post into a tread.
    */
-  run(path, { h = 1.1, spacing = 0.13, post = 1.6, level, gap = 0.1, closed = false, handrail = false } = {}) {
+  run(path, { h = 1.1, spacing = 0.13, post = 1.6, level, gap = 0.1, closed = false, handrail = false, sink = 0 } = {}) {
     const rails = this._list(this.rails, level);
     const bal = this._list(this.bal, level);
     const n = path.length;
@@ -333,7 +336,7 @@ export class Railings {
         const x = a[0] + dx * t;
         const y = a[1] + dy * t;
         const z = a[2] + dz * t;
-        rails.push(box(x, y + h / 2, z, 0.05, h, 0.05, rotY));
+        rails.push(box(x, y + (h - sink) / 2, z, 0.05, h + sink, 0.05, rotY));
       }
       if (this.withBalusters && !handrail) {
         const nb = Math.max(1, Math.floor(run / spacing));

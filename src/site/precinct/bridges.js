@@ -2,13 +2,15 @@
 // city footbridge 高島水際線デッキ (130.4 m, 6.0 m wide, 3-span steel box girder) that lands
 // at the West Gate.
 import * as THREE from 'three';
+import { prism } from '../../core/geom.js';
 import { M, E } from './mats.js';
-import { Bag, Tris, beam, dist2, lbox, polylineSampler, tube } from './kit.js';
-import { HF, SKYBRIDGE, TDECK } from './layout.js';
+import { Bag, Tris, beam, dist2, lbox, lineHit, pointInRing, polylineSampler, toW, tube, unit2 } from './kit.js';
+import { HF, PLAZA_RING, SKYBRIDGE, TDECK, WGATE } from './layout.js';
+import { SLAB } from './decks.js';
 
 export function buildBridges(bag, rails, ctx) {
   skyBridge(bag);
-  takashimaDeck(bag, ctx);
+  takashimaDeck(bag, rails, ctx);
 }
 
 function skyBridge(bag) {
@@ -76,7 +78,7 @@ function catmull(points, step) {
   return curve.getSpacedPoints(n).map((v) => [v.x, v.z]);
 }
 
-function takashimaDeck(bag, ctx) {
+function takashimaDeck(bag, rails, ctx) {
   const T = TDECK;
   const path = catmull(T.line, ctx.quality === 'low' ? 6 : 3);
   const smp = polylineSampler(path);
@@ -157,6 +159,75 @@ function takashimaDeck(bag, ctx) {
     bag.add(rail, beam(P(e, off, 0.2), P(e, off, 1.25), 0.07, 0.07));
   }
   bag.add(M('tdeck.screen'), scr.build());
+
+  // --- where the deck lands on the plaza -------------------------------------------------------
+  // The deck ends square to its own line, on a corner of the plaza outline, and the outline turns
+  // away from that end on both sides. On the K Tower side (by 17 degrees) a wedge of floor was
+  // missing between the plaza edge, the end of the deck and the landing at the head of the K Tower
+  // stair: open down to the street, with nothing round it. On the other side the mismatch is a
+  // sliver 0.1 m wide. Slabs at plaza level close both; the K Tower one gets a railing on its open
+  // side, from the stair's railing to the deck's. The half metre of plaza edge between the deck
+  // and the second stair, open in the same way, gets a railing too.
+  // (The slabs are drawn to the deck's own end line, through s0.p: the corner of the outline lies a
+  // centimetre short of it.)
+  {
+    const s0 = st[0];
+    const ring = PLAZA_RING;
+    let ic = 0;
+    for (let k = 1; k < ring.length; k++) if (dist2(ring[k], s0.p) < dist2(ring[ic], s0.p)) ic = k;
+    const corner = ring[ic];
+    const y = T.yEast;
+    const thick = 0.3;
+    const across = (q) => (q[0] - corner[0]) * s0.n[0] + (q[1] - corner[1]) * s0.n[1];
+    const edgeDir = (sgn) => unit2(corner, [ring[(ic + 1) % ring.length], ring[(ic + ring.length - 1) % ring.length]].find((q) => across(q) * sgn > 0));
+    const sides = new Tris();
+    const slab = (poly, a, b) => {
+      bag.add(M('precinct.paver'), prism(poly, y - thick, y, { bottom: false, sides: false }));
+      bag.add(M('precinct.deckSoffit'), prism(poly, y - thick, y, { top: false, sides: false }), 1);
+      // fascia on the one edge that faces the open air (a-b), wound to face away from the slab. Which
+      // side the slab lies on is tested at the edge itself: the outline need not be convex.
+      const d = unit2(a, b);
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const o = pointInRing(mid[0] - d[1] * 0.02, mid[1] + d[0] * 0.02, poly) ? [d[1], -d[0]] : [-d[1], d[0]];
+      sides.quad([a[0], y - thick, a[1]], [b[0], y - thick, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], [o[0], 0, o[1]]);
+      return o;
+    };
+    const head = toW(HF, WGATE.aTop, WGATE.bN); // street-side end of the head of the K Tower stair
+    const kSide = Math.sign(across(head));
+    for (const sgn of [-1, 1]) {
+      const end = [s0.p[0] + s0.n[0] * sgn * half, s0.p[1] + s0.n[1] * sgn * half]; // corner of the deck's kerb
+      const e = edgeDir(sgn);
+      const foot = lineHit(end, s0.d, corner, e); // the deck's side carried back to the plaza edge
+      if ((end[0] - foot[0]) * s0.d[0] + (end[1] - foot[1]) * s0.d[1] < 0.01) continue; // nothing open on this side
+      if (sgn !== kSide) {
+        slab([corner, foot, end, s0.p], foot, end);
+        continue;
+      }
+      const x = lineHit(corner, e, head, [HF.ux, HF.uz]); // where the stair's landing leaves the plaza edge
+      // the open edge runs from the stair head to the deck's side a little way along the deck, so
+      // that the railing stands on floor all the way to the first post of the deck's own railing
+      const on = [end[0] + s0.d[0] * 0.2, end[1] + s0.d[1] * 0.2];
+      slab([corner, x, head, on, end, s0.p], head, on);
+      const top = toW(HF, WGATE.aTop, WGATE.bN - 0.15); // top post of the stair's street-side railing
+      const off = sgn * (T.width / 2 + 0.15); // line of the deck's railing
+      const post = [s0.p[0] + s0.n[0] * off + s0.d[0] * 0.1, s0.p[1] + s0.n[1] * off + s0.d[1] * 0.1];
+      rails.run([[top[0], y, top[1]], [post[0], y, post[1]]], { h: 1.1 });
+    }
+    // plaza edge between the deck and the second stair: from the deck's kerb to the top post of the
+    // stair's railing, which stands WGATE.railIn inside the stair's flank. The railing stands 5 cm
+    // inside the edge, and the slab's edge gets the face it lacked on this stretch.
+    const e2 = edgeDir(-kSide);
+    const o2 = e2[1] * s0.d[0] - e2[0] * s0.d[1] > 0 ? [e2[1], -e2[0]] : [-e2[1], e2[0]]; // away from the plaza
+    const on2 = (s, inset = 0) => [corner[0] + e2[0] * s - o2[0] * inset, corner[1] + e2[1] * s - o2[1] * inset];
+    rails.run([half - 0.1, WGATE.stair2[0] + WGATE.railIn].map((s) => on2(s, 0.05)).map((q) => [q[0], y, q[1]]), { h: 1.1 });
+    const f0 = on2(half);
+    const f1 = on2(WGATE.stair2[0]);
+    sides.quad([f0[0], y - SLAB, f0[1]], [f1[0], y - SLAB, f1[1]], [f1[0], y, f1[1]], [f0[0], y, f0[1]], [o2[0], 0, o2[1]]);
+    // (and the bit of the slab's edge that shows under the corner of the deck's girder)
+    const f9 = on2(half - 0.2);
+    sides.quad([f9[0], y - SLAB, f9[1]], [f0[0], y - SLAB, f0[1]], [f0[0], y - SLAB + 0.2, f0[1]], [f9[0], y - SLAB + 0.2, f9[1]], [o2[0], 0, o2[1]]);
+    bag.add(M('precinct.deckFascia'), sides.build());
+  }
 
   // provisional asphalt ramp beyond the west abutment (the permanent slope is still to be built)
   {

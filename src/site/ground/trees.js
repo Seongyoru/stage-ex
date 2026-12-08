@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { metricUV, merge } from '../../core/geom.js';
 import { GROUND } from '../data/ground-data.js';
-import { DISC, liftAt, rng, discR, Y } from './util.js';
+import { DISC, liftAt, rng, discR, Y, unflat, densify, pointInRing, distToSeg } from './util.js';
+import { TDECK } from '../precinct/layout.js';
 
 const SITE = 'site';
 
@@ -33,6 +34,71 @@ function cone(r, h, y0, sides = 8) {
   const g = new THREE.ConeGeometry(r, h, sides, 1, false);
   g.translate(0, y0 + h / 2, 0);
   return metricUV(g);
+}
+
+// Surveyed trees stand at the real kerb, and the modelled carriageways are a little wider than the
+// real ones: about one tree in eight stood in the asphalt, up to 0.8 m from the kerb. A trunk that
+// touches a carriageway or its kerb stone is moved straight away from the road's centre line to
+// BEHIND the edge of the carriageway (onto the sidewalk, the median or the verge). A tree that
+// cannot be freed that way (inside a junction) is left out.
+const TOUCH = 0.2; // trunk centre closer than this to the edge of a carriageway: on the asphalt or the kerb stone
+const BEHIND = 0.6;
+function carriageways() {
+  const site = unflat(GROUND.site);
+  const segs = [];
+  for (const r of GROUND.roads) {
+    const p = densify(unflat(r.pts), 3);
+    for (let k = 0; k < p.length - 1; k++) {
+      // (no carriageway is built inside the site: see roads.js)
+      if (pointInRing((p[k][0] + p[k + 1][0]) / 2, (p[k][1] + p[k + 1][1]) / 2, site)) continue;
+      segs.push([p[k][0], p[k][1], p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1], r.w / 2]);
+    }
+  }
+  return segs;
+}
+/** [x, z] clear of every carriageway, or null. */
+function offTheRoad(segs, x, z) {
+  for (let pass = 0; pass < 4; pass++) {
+    let worst = null;
+    for (const [ax, az, dx, dz, half] of segs) {
+      if (Math.abs(x - ax) > 40 || Math.abs(z - az) > 40) continue;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+      const px = ax + t * dx;
+      const pz = az + t * dz;
+      const dist = Math.hypot(x - px, z - pz);
+      if (dist - half < TOUCH && (!worst || dist - half < worst.dist - worst.half)) worst = { px, pz, dist, half };
+    }
+    if (!worst) return [x, z];
+    if (worst.dist < 1e-6) return null;
+    const k = (worst.half + BEHIND) / worst.dist;
+    x = worst.px + (x - worst.px) * k;
+    z = worst.pz + (z - worst.pz) * k;
+  }
+  return null;
+}
+// Footbridges pass 5 to 6 m above the street, lower than the trees are tall: a surveyed tree whose
+// trunk stands under one would grow through its deck, so it is left out. (The skywalks of this module
+// and the city footbridge to the West Gate, which the precinct builds.)
+const UNDER = 0.5; // margin beside the deck
+function footbridges() {
+  const out = GROUND.skywalks.map((s) => ({ pts: unflat(s.pts), half: s.w / 2 }));
+  out.push({ pts: TDECK.line, half: TDECK.width / 2 + 0.3 });
+  return out;
+}
+const underBridge = (decks, x, z) => decks.some(({ pts, half }) => pts.some((p, k) => k > 0 && distToSeg(x, z, pts[k - 1], p) < half + UNDER));
+/** The trees that are built: [x, z, species, scale]. */
+export function treeSites() {
+  const t = GROUND.trees;
+  const segs = carriageways();
+  const decks = footbridges();
+  const out = [];
+  for (let i = 0; i < t.length; i += 4) {
+    if (discR(t[i], t[i + 1]) > DISC.radius - 2.5) continue;
+    const p = offTheRoad(segs, t[i], t[i + 1]);
+    if (p && !underBridge(decks, p[0], p[1])) out.push([p[0], p[1], t[i + 2], t[i + 3]]);
+  }
+  return out;
 }
 
 export function buildTrees(M, quality = 'high') {
@@ -64,11 +130,7 @@ export function buildTrees(M, quality = 'high') {
     },
   ];
   const lists = [[], [], []];
-  const t = GROUND.trees;
-  for (let i = 0; i < t.length; i += 4) {
-    if (discR(t[i], t[i + 1]) > DISC.radius - 2.5) continue;
-    lists[t[i + 2]].push([t[i], t[i + 1], t[i + 3]]);
-  }
+  for (const [x, z, k, s] of treeSites()) lists[k].push([x, z, s]);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
